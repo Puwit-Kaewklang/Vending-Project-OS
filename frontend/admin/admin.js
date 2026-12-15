@@ -18,6 +18,9 @@ const LIMITS = {
 let drinks = [];        // ทุกรายการ รวมที่ปิดขาย เรียงตาม sort_order
 let filter = "all";
 let editingId = null;   // null = เพิ่มน้ำใหม่
+let imageDraft;         // undefined = ไม่เปลี่ยนรูป, null = ลบรูป, "data:image/jpeg;..." = รูปใหม่
+const IMAGE_MAX_FILE = 10 * 1024 * 1024;
+const IMAGE_SIZE = 800; // ด้านยาวสุดหลังย่อ (px)
 const pendingStock = new Map(); // id → สต็อกก่อนแก้ (แก้บนจอแล้ว ยังไม่บันทึก)
 let savingStock = false;
 
@@ -42,6 +45,7 @@ const BOTTLE_ICON = `
                                    (รวมน้ำที่ปิดขาย)
      POST /api/admin/drinks        body: { name, size_ml, price, stock }      ตอบ: drink ที่สร้าง
      PUT  /api/admin/drinks/<id>   body: ฟิลด์ที่เปลี่ยน เช่น { stock } หรือ { is_active }
+                                   image (POST/PUT): JPEG data URL = รูปใหม่, null = ลบรูป, ไม่ส่ง = ไม่เปลี่ยน
                                    ตอบ: drink หลังแก้
      PUT  /api/admin/drinks/order  body: { ids: [3, 1, 2, ...] }  ลำดับใหม่ทั้งชุด
      PUT  /api/admin/drinks/stock  body: { changes: [{ id, delta }, ...] }  ส่วนต่างสต็อกหลายรายการ
@@ -62,6 +66,7 @@ async function apiCreateDrink(data) {
       sort_order: Math.max(0, ...all.map((d) => d.sort_order)) + 1,
       ...data,
     };
+    if ("image" in drink) { drink.image_url = drink.image || ""; delete drink.image; }
     MockStore.saveDrinks([...all, drink]);
     return structuredClone(drink);
   }
@@ -73,7 +78,9 @@ async function apiUpdateDrink(id, patch) {
     const all = await MockStore.getDrinks();
     const d = all.find((x) => x.id === id);
     if (!d) throw new Error("NOT_FOUND");
-    Object.assign(d, patch);
+    const { image, ...rest } = patch;
+    Object.assign(d, rest);
+    if (image !== undefined) d.image_url = image || "";
     MockStore.saveDrinks(all);
     return structuredClone(d);
   }
@@ -372,6 +379,9 @@ function openDialog(id) {
   for (const key of ["name", "size_ml", "price", "stock"]) {
     drinkForm.elements[key].value = d[key];
   }
+  imageDraft = undefined;
+  showImage(d.image_url || null);
+  $("imgError").textContent = "";
   clearErrors();
   drinkDialog.showModal();
   drinkForm.elements.name.focus();
@@ -384,6 +394,7 @@ drinkForm.addEventListener("submit", async (e) => {
   showErrors(errors);
   if (Object.keys(errors).length) return;
 
+  if (imageDraft !== undefined) data.image = imageDraft;
   const save = $("dialogSave");
   save.disabled = true;
   try {
@@ -407,6 +418,63 @@ drinkForm.addEventListener("submit", async (e) => {
     save.disabled = false;
   }
 });
+
+/* ---------- รูปน้ำ: ย่อในเบราว์เซอร์ บันทึกพร้อมช่องอื่นตอนกด "บันทึก" ---------- */
+function showImage(src) {
+  const img = $("imgPreview");
+  img.hidden = !src;
+  $("imgEmpty").hidden = Boolean(src);
+  if (src) img.src = src;
+  else img.removeAttribute("src");
+  $("imgRemove").hidden = !src;
+  $("imgPick").textContent = src ? "เปลี่ยนรูป" : "เลือกรูป";
+}
+
+$("imgFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ""; // เลือกไฟล์เดิมซ้ำได้
+  if (!file) return;
+  $("imgError").textContent = "";
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    $("imgError").textContent = "ใช้ได้เฉพาะรูป JPG, PNG หรือ WebP";
+    return;
+  }
+  if (file.size > IMAGE_MAX_FILE) {
+    $("imgError").textContent = "รูปใหญ่เกิน 10 MB";
+    return;
+  }
+  const save = $("dialogSave");
+  save.disabled = true;
+  try {
+    imageDraft = await shrinkToJpeg(file, IMAGE_SIZE);
+    showImage(imageDraft);
+  } catch (err) {
+    console.error("อ่านรูปไม่สำเร็จ:", err);
+    $("imgError").textContent = "เปิดรูปนี้ไม่ได้ ลองใช้รูปอื่น";
+  } finally {
+    save.disabled = false;
+  }
+});
+
+$("imgRemove").addEventListener("click", () => {
+  imageDraft = null;
+  showImage(null);
+});
+
+// ย่อให้ด้านยาวไม่เกิน maxSide แล้วเก็บเป็น JPEG (รูปจากมือถือ ~5 MB → ~50–100 KB)
+async function shrinkToJpeg(file, maxSide) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // JPEG ไม่มีพื้นโปร่งใส ให้เป็นพื้นขาว
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
 
 function readForm() {
   const f = drinkForm.elements;
@@ -434,7 +502,7 @@ function validate(data) {
 }
 
 function showErrors(errors) {
-  for (const el of drinkForm.querySelectorAll(".field-error")) {
+  for (const el of drinkForm.querySelectorAll(".field-error[data-for]")) {
     const key = el.dataset.for;
     el.textContent = errors[key] || "";
     drinkForm.elements[key].classList.toggle("is-invalid", Boolean(errors[key]));
