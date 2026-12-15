@@ -129,7 +129,8 @@ def resolve_order(order_id):
 @bp.post("/orders/<int:order_id>/confirm-payment")
 def confirm_payment(order_id):
     """เจ้าของร้านเห็นเงินเข้าแอปธนาคารแล้วกดยืนยัน"""
-    return jsonify(orders.confirm_payment(get_db(), now(), order_id, door(), "admin"))
+    return jsonify(orders.confirm_payment(get_db(), now(), order_id, door(), "admin",
+                                          current_app.extensions["telegram"]))
 
 
 # ---------- ค่าตั้งร้าน (A6) ----------

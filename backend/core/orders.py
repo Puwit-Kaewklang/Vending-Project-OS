@@ -191,10 +191,11 @@ def _unlock(conn: sqlite3.Connection, lock, reason: str, order_id: int, now: dat
 
 # ---------- ยืนยันเงินเข้า ----------
 
-def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock, source: str) -> dict:
+def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock, source: str,
+                    telegram=None) -> dict:
     """ทุกช่องทางที่บอกว่า "เงินเข้าแล้ว" ต้องมาที่นี่
 
-    ทันเวลา → paid + ตัดสต็อก + ปลดล็อก, หมดเวลาแล้ว → paid_late (ไม่เปิดประตู)
+    ทันเวลา → paid + ตัดสต็อก + ปลดล็อก + แจ้งเจ้าของร้าน, หมดเวลาแล้ว → paid_late (ไม่เปิดประตู ไม่แจ้ง)
     สถานะอื่น (จ่ายแล้ว / ยกเลิก) → 409 ประตูจึงไม่มีทางเปิดซ้ำ
     """
     with transaction(conn):
@@ -214,7 +215,10 @@ def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock
 
     if new_status == "paid":
         _unlock(conn, lock, "paid", order_id, now)
-    return get_order(conn, now, order_id)
+    order = get_order(conn, now, order_id)
+    if new_status == "paid" and telegram is not None:
+        telegram.order_paid(order)
+    return order
 
 
 # ---------- จัดการบิลจ่ายช้า ----------

@@ -20,7 +20,8 @@ ChillSip คือโมเดลตู้แช่น้ำแบบลูก�
 - หน้าตู้: `http://localhost:8000/` · หลังบ้าน: `http://localhost:8000/admin/`
 - **ต้องเปิดหน้าเว็บผ่าน server นี้เท่านั้น** ห้ามใช้ Live Server ของ VS Code (port 5500) เพราะหน้าเว็บเรียก API จริงแล้ว (`USE_MOCK = false`) ล็อกอินจะขึ้นแค่ "เข้าสู่ระบบไม่สำเร็จ"
 - ทดสอบในเบราว์เซอร์ให้รัน server แยกที่ port อื่น และใช้ฐานข้อมูลแยก ห้ามแตะ `chillsip.db` ของผู้ใช้:
-  `CHILLSIP_DB=<scratch>/demo.db CHILLSIP_PORT=8767 .venv/Scripts/python -m backend`
+  `CHILLSIP_DB=<scratch>/demo.db CHILLSIP_PORT=8767 CHILLSIP_TELEGRAM_TOKEN= .venv/Scripts/python -m backend`
+  (token ว่าง = ปิดบอท ไม่แย่งกับ server ที่ผู้ใช้เปิดอยู่ Telegram ให้ token หนึ่งตัวใช้ได้ทีละ server)
 - ค่าตั้งทั้งหมดเป็น env `CHILLSIP_*` ดูตารางใน [backend/README.md](backend/README.md)
 
 ## โครงสร้าง
@@ -35,6 +36,7 @@ ChillSip คือโมเดลตู้แช่น้ำแบบลูก�
 | `backend/core/drinks.py` / `images.py` | น้ำ, ปรับสต็อกแบบส่วนต่าง, รูปน้ำ (เก็บเป็นไฟล์) |
 | `backend/core/auth.py` | บัญชีหลังบ้าน, session cookie, กันเดารหัส |
 | `backend/core/promptpay.py` | สร้าง payload EMVCo + รูป QR เอง |
+| `backend/core/telegram.py` | บอท Telegram: QR ในบิลที่จ่ายแล้ว → ลูกค้ากด Start → ส่งใบเสร็จ (รอรับใน thread แยก, `start()` เรียกจาก `__main__.py` เท่านั้น) |
 | `backend/core/` อื่น ๆ | `settings_store.py` ค่าตั้งร้าน, `events.py` `log_event()` |
 | `backend/hardware/lock.py` | กลอนประตู `MockDoor` / `GpioDoor` (relay + reed switch, `CHILLSIP_RELAY_ACTIVE_LOW`) |
 | `backend/db/` | connection + `transaction()` (`__init__.py`), `schema.sql`: drinks, orders, order_items, settings, events, admins |

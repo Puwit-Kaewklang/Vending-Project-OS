@@ -31,6 +31,9 @@ def app(tmp_path, clock):
         "PAYMENT_SECRET": "s3cret",
         "PROMPTPAY_ID": "0812345678",
         "RELOCK_SECONDS": 60,
+        # ว่างเสมอ: test ต้องไม่ส่ง Telegram จริง ถึงเครื่องที่รันจะตั้ง env ไว้
+        "TELEGRAM_TOKEN": "",
+        "TELEGRAM_CHAT_ID": "",
     })
     app.config["CLOCK"] = clock
     app.config["TESTING"] = True

@@ -12,12 +12,13 @@ from urllib.parse import quote
 from flask import Flask, abort, redirect, request, send_from_directory
 
 from . import db
-from .core import auth, images
+from .core import auth, images, orders, settings_store
 from .config import load_config
-from .errors import register_error_handlers
+from .errors import ApiError, register_error_handlers
 from .core.events import log_event
 from .hardware.lock import make_lock
 from .core.promptpay import build_payload
+from .core.telegram import TelegramBot, bill_text, read_receipt_code
 from .timeutil import utcnow
 
 
@@ -55,6 +56,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.teardown_appcontext(db.close_db)
 
     app.extensions["lock"] = _make_door(app)
+    app.extensions["telegram"] = _make_telegram(app)
 
     from .api import admin as api_admin, kiosk as api_kiosk
 
@@ -98,20 +100,47 @@ def _check_promptpay(cfg: dict) -> None:
         raise RuntimeError(f"invalid CHILLSIP_PROMPTPAY_ID: {err}") from err
 
 
-def _make_door(app: Flask):
-    door = make_lock(app.config)
+def _event_recorder(app: Flask):
+    """ลง event log จาก thread อื่น (timer / gpiozero / Telegram) จึงเปิด connection ของตัวเอง"""
     db_path = app.config["DB_PATH"]
 
     def record(kind, order_id, detail):
-        # มาจาก thread ของ timer / gpiozero จึงเปิด connection ของตัวเอง
         conn = db.connect(db_path)
         try:
             log_event(conn, kind, order_id, detail)
         finally:
             conn.close()
 
-    door.on_event = record
+    return record
+
+
+def _make_door(app: Flask):
+    door = make_lock(app.config)
+    door.on_event = _event_recorder(app)
     return door
+
+
+def _make_telegram(app: Flask) -> TelegramBot:
+    """สร้างบอทอย่างเดียว ยังไม่ต่อ Telegram (python -m backend เป็นคนเรียก start())"""
+
+    def find_receipt(code):
+        # เรียกจาก thread ของบอท จึงเปิด connection ของตัวเอง
+        order_id = read_receipt_code(app.secret_key, code)
+        if order_id is None:
+            return None
+        conn = db.connect(app.config["DB_PATH"])
+        try:
+            order = orders.get_order(conn, app.config["CLOCK"](), order_id)
+            shop = settings_store.get_settings(conn)["shop_name"]
+        except ApiError:  # บิลถูกลบไปแล้ว (เริ่มฐานข้อมูลใหม่)
+            return None
+        finally:
+            conn.close()
+        return (order_id, bill_text(order, f"🧾 ใบเสร็จจาก {shop}")) if order["status"] == "paid" else None
+
+    bot = TelegramBot(app.config["TELEGRAM_TOKEN"], app.config["TELEGRAM_CHAT_ID"], find_receipt)
+    bot.on_event = _event_recorder(app)
+    return bot
 
 
 def _register_static(app: Flask) -> None:

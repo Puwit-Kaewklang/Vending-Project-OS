@@ -16,6 +16,7 @@ This document describes how ChillSip is built: the tech stack, the main componen
 | **Display** | **Chromium (kiosk mode)** on a monitor + mouse | Full-screen browser on the Pi; customers cannot leave the page |
 | **Service manager** | **systemd** | Starts the server on boot and restarts it if it crashes |
 | **Logging** | Python **`logging`** + **journald**, and SQLite event logs | System logs for developers, event history for the shop owner |
+| **Receipts** | **Telegram Bot API** (Python `urllib`) | Free, no extra library; customers get a receipt on their own phone |
 | **Remote access** | **Tailscale** | Secure SSH / back-office access from anywhere, no router setup |
 | **Version control** | **Git + GitHub** | Share code within the group and deploy to the Pi with `git pull` |
 
@@ -52,6 +53,7 @@ flowchart TB
 
     P[Payment check<br/>component]
     O[Shop owner<br/>phone / laptop]
+    T[Telegram<br/>customer's phone]
 
     M --- C
     C -- HTTP / JSON --> F
@@ -62,6 +64,7 @@ flowchart TB
     S --> G
     P -- payment confirmed --> F
     O -- Tailscale --> F
+    F <-- receipts --> T
 ```
 
 ### Components
@@ -73,6 +76,7 @@ flowchart TB
 | **Flask server** (backend) | Serves the pages, provides the JSON API, validates orders, handles order status and expiry, reduces stock, triggers the lock |
 | **SQLite database** | Stores drinks, orders, order items, settings, admins, and event logs |
 | **Lock controller** | Uses gpiozero to switch the relay (unlock / lock) and read the door sensor |
+| **Telegram bot** | Sends a receipt to a customer who scans the QR code on the paid bill and presses Start; can also notify the shop owner about each paid order. Runs in its own threads, so a slow or missing connection never delays the sale or the door |
 | **Payment check** | Confirms that a PromptPay payment was received and notifies the server *(method to be decided)* |
 
 ---
@@ -88,6 +92,7 @@ The browser never touches the hardware directly. It only talks to the Flask serv
 | `GET` | `/api/drinks` | Drink-selection page | List visible drinks with price and stock |
 | `POST` | `/api/orders` | Drink-selection page | Create an order (checks stock and the 10-bottle limit), returns the QR code |
 | `GET` | `/api/orders/<id>` | Drink-selection page | Poll the order status |
+| `GET` | `/api/orders/<id>/receipt-qr.png` | Drink-selection page | QR code on the paid bill that opens the shop's Telegram bot |
 | `POST` | `/api/orders/<id>/cancel` | Drink-selection page | Cancel an order |
 | `GET` | `/api/orders?status=pending` | Payment check | Find the order waiting for payment |
 | `POST` | `/api/orders/<id>/paid` | Payment check | Report a payment → unlock + reduce stock |
@@ -103,6 +108,7 @@ sequenceDiagram
     participant DB as SQLite
     participant Pay as Payment check
     participant Lock as Lock controller
+    participant Bot as Telegram bot
 
     Customer->>UI: Select drinks, click Pay
     UI->>API: POST /api/orders
@@ -115,8 +121,12 @@ sequenceDiagram
     API->>Lock: unlock()
     UI->>API: GET /api/orders/{id} (polling)
     API-->>UI: status = paid
-    UI-->>Customer: "Door unlocked"
+    UI-->>Customer: "Door unlocked" + bill with a receipt QR
     Lock-->>API: Door closed → lock()
+    opt Customer wants a receipt
+        Customer->>Bot: Scan the QR, press Start
+        Bot-->>Customer: Receipt in Telegram
+    end
 ```
 
 ---
@@ -229,6 +239,7 @@ To keep the UI smooth: small product images (~300 × 300 px), one Thai font, no 
 
 - The kiosk screen and the server run on the same Pi, so selling does **not** depend on Wi-Fi.
 - **Tailscale** is used for remote SSH and back-office access.
+- Telegram receipts need internet. Without it the bill has no receipt QR code, and the sale and the door work as usual.
 - ⚠️ The university Wi-Fi blocks Tailscale. Use a phone hotspot or home Wi-Fi for remote access.
 
 ---
@@ -249,6 +260,7 @@ To keep the UI smooth: small product images (~300 × 300 px), one Thai font, no 
 | Processes and services | Flask server runs as a systemd service |
 | Concurrency and locking | Two orders at once must not make the stock negative; SQLite file locking |
 | Timers and scheduling | 5-minute payment expiry, automatic relock |
+| Threads | Relock timer, GPIO callbacks, and the Telegram bot run outside the request threads |
 | I/O and device access | GPIO through Linux device files (`/dev/gpiochip*`) |
 | Users and permissions | Separate user accounts on the Pi, `gpio` group |
 | Networking | HTTP between browser and server, Tailscale VPN |
