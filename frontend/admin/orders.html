@@ -179,11 +179,12 @@
       <div class="modal-actions">
         <button type="button" class="text-button" id="orderClose">ปิด</button>
         <button type="submit" form="resolveForm" class="solid-button" id="resolveSave" hidden>บันทึกว่าจัดการแล้ว</button>
+        <button type="button" class="solid-button" id="confirmPay" hidden>ยืนยันเงินเข้า</button>
       </div>
     </div>
   </dialog>
 
-  <!-- กล่องยืนยัน (ใช้กับปุ่มรีเซ็ตข้อมูลจำลอง) -->
+  <!-- กล่องยืนยัน (ปุ่มยืนยันเงินเข้า / รีเซ็ตข้อมูลจำลอง) -->
   <dialog class="modal modal-sm" id="confirmDialog" aria-labelledby="confirmTitle">
     <form method="dialog" class="modal-body">
       <h2 class="modal-title" id="confirmTitle"></h2>

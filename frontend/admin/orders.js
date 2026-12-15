@@ -18,6 +18,9 @@ const PAGE_SIZE = 20;
           บิลจ่ายช้าที่ยังไม่จัดการ (ทุกวันที่) ใช้กับแถบแจ้งเตือน
      POST /api/admin/orders/<id>/resolve
           body: { action: "refund" | "gave_drinks", note }   ตอบ: บิลหลังแก้
+     POST /api/admin/orders/<id>/confirm-payment
+          เจ้าของร้านเห็นเงินเข้าแล้วกดยืนยันเอง   ตอบ: บิลหลังแก้
+          ยังไม่หมดเวลา → paid (ตัดสต็อก + ปลดล็อกประตู), หมดเวลาแล้ว → paid_late (ประตูไม่เปิด)
    ========================================================= */
 async function apiListOrders(from, to) {
   if (USE_MOCK) {
@@ -44,6 +47,16 @@ async function apiResolveOrder(id, data) {
     return structuredClone(await MockStore.saveOrder({ id, resolution }));
   }
   return request("POST", `/api/admin/orders/${id}/resolve`, data);
+}
+
+async function apiConfirmPayment(id) {
+  if (USE_MOCK) {
+    const o = (await MockStore.getOrders()).find((x) => x.id === id);
+    const late = o.status === "expired" || Date.now() >= Date.parse(o.expires_at);
+    const patch = { id, status: late ? "paid_late" : "paid", paid_at: new Date().toISOString() };
+    return structuredClone(await MockStore.saveOrder(patch));
+  }
+  return request("POST", `/api/admin/orders/${id}/confirm-payment`);
 }
 
 /* ---------- สถานะ ---------- */
@@ -325,6 +338,7 @@ function fillOrder(o) {
   const open = isOpenLate(o);
   resolveForm.hidden = !open;
   $("resolveSave").hidden = !open;
+  $("confirmPay").hidden = !(o.status === "pending" || o.status === "expired");
   const done = $("resolvedBox");
   done.hidden = !(o.status === "paid_late" && o.resolution);
   if (o.resolution) {
@@ -368,6 +382,45 @@ resolveForm.addEventListener("submit", async (e) => {
     save.disabled = false;
   }
 });
+
+/* ---------- ยืนยันเงินเข้า (บิลรอชำระ / หมดเวลา) ---------- */
+$("confirmPay").addEventListener("click", async () => {
+  const o = orders.find((x) => x.id === currentId);
+  if (!o) return;
+  const late = o.status === "expired" || Date.now() >= Date.parse(o.expires_at);
+  const ok = await confirmAction(
+    `ยืนยันว่าเงินบิล #${o.id} เข้าแล้ว?`,
+    late
+      ? `ยอด ${baht(o.total)} · บิลหมดเวลาแล้ว จะบันทึกเป็นจ่ายช้า ประตูไม่เปิด`
+      : `ยอด ${baht(o.total)} · ประตูตู้จะปลดล็อกทันที`,
+    "ยืนยันเงินเข้า"
+  );
+  if (!ok) return;
+  const button = $("confirmPay");
+  button.disabled = true;
+  try {
+    const saved = await apiConfirmPayment(o.id);
+    Object.assign(o, saved);
+    if (isOpenLate(o)) openLate.push(o);
+    orderDialog.close();
+    render();
+    showToast(o.status === "paid" ? `บิล #${o.id} ชำระแล้ว ปลดล็อกประตูแล้ว` : `บิล #${o.id} บันทึกเป็นจ่ายช้า`);
+  } catch (err) {
+    console.error("ยืนยันเงินเข้าไม่สำเร็จ:", err);
+    showToast("ยืนยันไม่สำเร็จ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// ใช้จริง: โหลดบิลใหม่ทุก 10 วินาที บิลที่ลูกค้าเพิ่งสร้างบนตู้จึงขึ้นมาเอง
+// (ไม่โหลดระหว่างเปิดรายละเอียดบิลอยู่ หรือแท็บถูกซ่อน)
+const REFRESH_MS = 10_000;
+if (!USE_MOCK) {
+  setInterval(() => {
+    if (!orderDialog.open && !document.hidden) load();
+  }, REFRESH_MS);
+}
 
 // โหมดจำลอง: รีเซ็ตแล้วโหลดใหม่ + มีบิลใหม่จากตู้ในแท็บอื่น
 if (USE_MOCK) {

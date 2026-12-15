@@ -5,7 +5,7 @@
 
 // USE_MOCK = true  → ใช้ข้อมูลจำลองใน ../mock-store.js (หน้าตู้เห็นผลทันที)
 // USE_MOCK = false → เรียก API ของ Flask
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 const TOAST_MS = 2500;
 
