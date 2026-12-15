@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChillSip — ตั้งค่าร้าน</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="admin">
+
+    <!-- เมนูซ้าย (เหมือนทุกหน้า) -->
+    <nav class="sidebar" aria-label="เมนูหลังบ้าน">
+      <div class="side-brand">
+        <span class="brand">ChillSip</span>
+        <span class="side-tag">หลังบ้าน</span>
+      </div>
+
+      <ul class="side-menu">
+        <li>
+          <a href="./" class="side-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5c0 1-3 2.3-3 5.5v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8c0-3.2-3-4.5-3-5.5V3"/><path d="M7 14h10"/></svg>
+            <span>จัดการน้ำ</span>
+          </a>
+        </li>
+        <li>
+          <a href="#orders" class="side-link" data-soon>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>ประวัติการขาย</span>
+          </a>
+        </li>
+        <li>
+          <a href="settings.html" class="side-link is-active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+            <span>ตั้งค่าร้าน</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="side-foot">
+        <a href="../" target="_blank" class="side-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+          <span>ดูหน้าตู้</span>
+        </a>
+        <button type="button" class="side-reset" id="resetMock" hidden>รีเซ็ตข้อมูลจำลอง</button>
+      </div>
+    </nav>
+
+    <!-- A6 ตั้งค่าร้าน -->
+    <main class="page" id="page-settings">
+      <form id="settingsForm" novalidate>
+        <header class="page-head">
+          <div>
+            <h1 class="page-title">ตั้งค่าร้าน</h1>
+            <p class="page-sub">บันทึกแล้วหน้าตู้เปลี่ยนตามทันที</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="text-button" id="discardChanges" disabled>ยกเลิกการแก้ไข</button>
+            <button type="submit" class="cta-button save-button" id="saveSettings" disabled>บันทึก</button>
+          </div>
+        </header>
+
+        <p class="table-empty settings-error" id="loadError" hidden>โหลดค่าตั้งร้านไม่สำเร็จ</p>
+
+        <div class="settings-grid" id="settingsBody">
+
+          <!-- ข้อมูลร้าน -->
+          <section class="settings-card" aria-labelledby="secShop">
+            <h2 class="settings-title" id="secShop">ข้อมูลร้าน</h2>
+
+            <label class="field">
+              <span class="field-label">ชื่อร้าน</span>
+              <input type="text" name="shop_name" maxlength="30" autocomplete="off">
+              <span class="field-help">แสดงเป็นหัวข้อบนหน้าตู้ ยาวไม่เกิน 30 ตัวอักษร</span>
+              <span class="field-error" data-for="shop_name"></span>
+            </label>
+          </section>
+
+          <!-- การชำระเงิน -->
+          <section class="settings-card" aria-labelledby="secPay">
+            <h2 class="settings-title" id="secPay">การชำระเงิน</h2>
+
+            <div class="field">
+              <span class="field-label">PromptPay ID</span>
+              <div class="readonly-value">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span id="promptpayMasked">—</span>
+              </div>
+              <span class="field-help">เงินจากลูกค้าเข้าบัญชีนี้ แก้ได้เมื่อมีระบบเข้าสู่ระบบหลังบ้าน</span>
+            </div>
+
+            <label class="field">
+              <span class="field-label">เวลาชำระเงิน</span>
+              <span class="input-unit">
+                <input type="number" name="payment_timeout_min" min="1" max="15" step="1" inputmode="numeric">
+                <span>นาที</span>
+              </span>
+              <span class="field-help">ลูกค้าต้องสแกนจ่ายภายในเวลานี้ (1–15 นาที) เตือนเมื่อเหลือ 1 นาที</span>
+              <span class="field-error" data-for="payment_timeout_min"></span>
+            </label>
+          </section>
+
+          <!-- ตะกร้าและสต็อก -->
+          <section class="settings-card" aria-labelledby="secCart">
+            <h2 class="settings-title" id="secCart">ตะกร้าและสต็อก</h2>
+
+            <label class="field">
+              <span class="field-label">ขวดสูงสุดต่อครั้ง</span>
+              <span class="input-unit">
+                <input type="number" name="max_items" min="1" max="20" step="1" inputmode="numeric">
+                <span>ขวด</span>
+              </span>
+              <span class="field-help">ลูกค้าเลือกได้รวมไม่เกินจำนวนนี้ต่อคำสั่งซื้อ (1–20 ขวด)</span>
+              <span class="field-error" data-for="max_items"></span>
+            </label>
+
+            <label class="field">
+              <span class="field-label">เกณฑ์ "ใกล้หมด"</span>
+              <span class="input-unit">
+                <input type="number" name="low_stock_threshold" min="1" max="20" step="1" inputmode="numeric">
+                <span>ขวด</span>
+              </span>
+              <span class="field-help">น้ำที่เหลือไม่เกินจำนวนนี้ขึ้นป้าย "ใกล้หมด" ในหน้าจัดการน้ำ (1–20 ขวด)</span>
+              <span class="field-error" data-for="low_stock_threshold"></span>
+            </label>
+          </section>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <!-- กล่องยืนยัน -->
+  <dialog class="modal modal-sm" id="confirmDialog" aria-labelledby="confirmTitle">
+    <form method="dialog" class="modal-body">
+      <h2 class="modal-title" id="confirmTitle"></h2>
+      <p class="modal-text" id="confirmText"></p>
+      <div class="modal-actions">
+        <button type="submit" value="cancel" class="text-button">ยกเลิก</button>
+        <button type="submit" value="ok" class="solid-button" id="confirmOk">ยืนยัน</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="../mock-store.js"></script>
+  <script src="common.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

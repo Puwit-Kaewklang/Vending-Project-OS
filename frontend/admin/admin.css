@@ -93,7 +93,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .page-sub { color: var(--muted); margin-top: 2px; }
 
-.add-button {
+.add-button,
+.save-button,
+.head-actions .text-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -120,6 +122,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .filter-chip:hover { border-color: var(--royal-hover); }
 .filter-chip.is-active { background: var(--royal); border-color: var(--royal); color: var(--white); }
+.filter-hint { margin-left: auto; align-self: center; color: var(--muted); font-size: 0.85em; }
 .chip-count {
   min-width: 1.6em;
   padding: 0 6px;
@@ -341,6 +344,54 @@ tr.is-out .stock-input { color: #9AA0AE; }
 .solid-button.is-danger:hover { background: #A11F25; }
 
 /* =========================================================
+   A6 ตั้งค่าร้าน
+   ========================================================= */
+.head-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.save-button { min-width: 8em; justify-content: center; }
+.save-button:disabled { opacity: 0.45; cursor: default; }
+.head-actions .text-button:disabled { opacity: 0.4; cursor: default; }
+
+/* ฟอร์มตั้งค่าเป็นคอลัมน์เดียว อ่านง่ายจากบนลงล่าง ปุ่มบันทึกอยู่ชิดขวาของฟอร์ม */
+#settingsForm { max-width: 760px; }
+.settings-grid { display: flex; flex-direction: column; gap: clamp(14px, 1.4vw, 20px); }
+.settings-grid[hidden] { display: none; }
+
+.settings-card {
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  padding: clamp(18px, 1.8vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-title { font-size: clamp(17px, 1.3vw, 20px); font-weight: 800; letter-spacing: -0.01em; }
+
+.field-help { color: var(--muted); font-size: 0.82em; line-height: 1.5; }
+.settings-card .field-error:empty { display: none; }
+
+.input-unit { display: flex; align-items: center; gap: 10px; }
+.input-unit input { width: 6.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.input-unit > span { color: var(--muted); font-weight: 600; }
+
+.readonly-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--royal-soft);
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.readonly-value svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+
+.settings-error { background: var(--white); border: 1px solid var(--royal-line); border-radius: var(--radius-card); }
+
+/* =========================================================
    จอแคบกว่า 1024px: เมนูซ้ายเหลือแค่ไอคอน, ซ่อนคอลัมน์ลำดับ
    ========================================================= */
 @media (max-width: 1023px) {
@@ -359,4 +410,5 @@ tr.is-out .stock-input { color: #9AA0AE; }
   .step-button { width: 30px; height: 30px; }
   .stock-input { width: 3em; }
   .field-row { grid-template-columns: 1fr 1fr; }
+  .filter-hint { margin-left: 0; width: 100%; }
 }

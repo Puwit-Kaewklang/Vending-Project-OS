@@ -40,8 +40,29 @@ const MockStore = (() => {
     return drinks;
   }
 
+  // ---------- ตั้งค่าร้าน (A6) ----------
+  const SETTINGS_KEY = "chillsip.mock.settings.v1";
+  const DEFAULT_SETTINGS = {
+    shop_name: "ChillSip",
+    payment_timeout_min: 5,
+    max_items: 10,
+    low_stock_threshold: 3,
+    // backend ส่งมาแค่แบบปิดบางส่วน ไม่ส่งเลขเต็มมาที่หน้าเว็บ
+    promptpay_masked: "xxx-xxx-1234",
+  };
+
+  function readSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
   return {
     KEY,
+    SETTINGS_KEY,
 
     /** รายการน้ำทั้งหมด (รวมที่ปิดขาย) */
     async getDrinks() {
@@ -53,9 +74,23 @@ const MockStore = (() => {
       write(drinks);
     },
 
-    /** ล้างข้อมูลจำลอง กลับไปใช้ค่าเริ่มต้นจาก drinks.json */
+    /** ค่าตั้งร้าน (ถ้ายังไม่เคยบันทึก ใช้ค่าเริ่มต้น) */
+    getSettings() {
+      return readSettings();
+    },
+
+    /** บันทึกเฉพาะฟิลด์ที่ส่งมา (promptpay_masked แก้ไม่ได้) */
+    saveSettings(patch) {
+      const { promptpay_masked, ...rest } = patch;
+      const next = { ...readSettings(), ...rest };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      return next;
+    },
+
+    /** ล้างข้อมูลจำลองทั้งหมด กลับไปใช้ค่าเริ่มต้น (drinks.json + ตั้งค่าร้านเริ่มต้น) */
     async reset() {
       localStorage.removeItem(KEY);
+      localStorage.removeItem(SETTINGS_KEY);
       return seed();
     },
   };

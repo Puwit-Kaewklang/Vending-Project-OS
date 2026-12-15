@@ -3,13 +3,10 @@
    ========================================================= */
 
 // ---------- ตั้งค่า ----------
-// USE_MOCK = true  → แก้ข้อมูลจำลองใน mock-store.js (หน้าตู้เห็นผลทันที)
-// USE_MOCK = false → เรียก API ของ Flask (ดูส่วน "API" ด้านล่าง)
-const USE_MOCK = true;
+// USE_MOCK, $, request, showToast, confirmAction, apiGetSettings อยู่ใน common.js
 
-const LOW_STOCK = 3;          // สต็อก 1–3 = "ใกล้หมด"
+let lowStock = 3;             // สต็อก 1–lowStock = "ใกล้หมด" (อ่านจากหน้าตั้งค่าร้าน)
 const STOCK_SAVE_DELAY = 600; // หยุดกด −/+ แล้ว 0.6 วินาทีจึงบันทึก
-const TOAST_MS = 2500;
 
 const LIMITS = {
   name: 40,
@@ -23,16 +20,12 @@ let drinks = [];        // ทุกรายการ รวมที่ปิ�
 let filter = "all";
 let editingId = null;   // null = เพิ่มน้ำใหม่
 const stockTimers = new Map();
-let toastTimer = null;
 
 // ---------- อ้างอิง element ----------
-const $ = (id) => document.getElementById(id);
 const rows = $("drinkRows");
 const rowTemplate = $("rowTemplate");
 const drinkDialog = $("drinkDialog");
 const drinkForm = $("drinkForm");
-const confirmDialog = $("confirmDialog");
-const toast = $("toast");
 
 const BOTTLE_ICON = `
   <svg class="bottle-icon" viewBox="0 0 48 72" aria-hidden="true">
@@ -98,22 +91,14 @@ async function apiSaveOrder(ids) {
   return request("PUT", "/api/admin/drinks/order", { ids });
 }
 
-async function request(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.status === 204 ? null : res.json();
-}
-
 /* =========================================================
    โหลด + แสดงตาราง
    ========================================================= */
 async function loadDrinks() {
   try {
+    const settings = await apiGetSettings().catch(() => null); // โหลดไม่ได้ ใช้ค่าเดิม
+    if (settings) lowStock = settings.low_stock_threshold;
+    $("lowHint").textContent = `ใกล้หมด = เหลือ 1–${lowStock} ขวด`;
     drinks = (await apiListDrinks()).sort((a, b) => a.sort_order - b.sort_order);
     $("loadError").hidden = true;
   } catch (err) {
@@ -124,7 +109,7 @@ async function loadDrinks() {
   render();
 }
 
-const isLow = (d) => d.stock > 0 && d.stock <= LOW_STOCK;
+const isLow = (d) => d.stock > 0 && d.stock <= lowStock;
 const FILTERS = {
   all: () => true,
   active: (d) => d.is_active,
@@ -399,62 +384,21 @@ function clearErrors() {
 }
 
 /* =========================================================
-   กล่องยืนยัน
+   ตัวกรอง
    ========================================================= */
-function confirmAction(title, text, okLabel) {
-  $("confirmTitle").textContent = title;
-  $("confirmText").textContent = text;
-  $("confirmOk").textContent = okLabel;
-  confirmDialog.returnValue = "";
-  confirmDialog.showModal();
-  return new Promise((resolve) => {
-    confirmDialog.addEventListener("close", () => resolve(confirmDialog.returnValue === "ok"), { once: true });
-  });
-}
-
-/* =========================================================
-   ส่วนกลาง
-   ========================================================= */
-document.getElementById("filters").addEventListener("click", (e) => {
+$("filters").addEventListener("click", (e) => {
   const chip = e.target.closest(".filter-chip");
   if (!chip) return;
   filter = chip.dataset.filter;
   render();
 });
 
-// หน้า A4 / A6 ยังไม่ได้ทำ
-document.querySelectorAll("[data-soon]").forEach((a) =>
-  a.addEventListener("click", (e) => {
-    e.preventDefault();
-    showToast("หน้านี้กำลังจะมาเร็ว ๆ นี้");
-  })
-);
-
-function showToast(text) {
-  toast.textContent = text;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.hidden = true), TOAST_MS);
-}
-
-// โหมดจำลอง: ปุ่มรีเซ็ตข้อมูล + ซิงก์เมื่อหน้าตู้ขายน้ำ (ตัดสต็อก) ในแท็บอื่น
+// โหมดจำลอง: รีเซ็ตแล้วโหลดใหม่ + ซิงก์เมื่อหน้าตู้ขายน้ำ (ตัดสต็อก) หรือแก้ค่าตั้งร้านในแท็บอื่น
 if (USE_MOCK) {
-  const reset = $("resetMock");
-  reset.hidden = false;
-  reset.addEventListener("click", async () => {
-    const ok = await confirmAction(
-      "รีเซ็ตข้อมูลจำลอง?",
-      "รายการน้ำ ราคา และสต็อกทั้งหมดจะกลับไปเป็นค่าเริ่มต้นจาก drinks.json",
-      "รีเซ็ต"
-    );
-    if (!ok) return;
-    await MockStore.reset();
-    await loadDrinks();
-    showToast("รีเซ็ตข้อมูลจำลองแล้ว");
-  });
-
+  window.onMockReset = loadDrinks;
   window.addEventListener("storage", (e) => {
-    if (e.key === MockStore.KEY && stockTimers.size === 0) loadDrinks();
+    const watched = e.key === MockStore.KEY || e.key === MockStore.SETTINGS_KEY;
+    if (watched && stockTimers.size === 0) loadDrinks();
   });
 }
 

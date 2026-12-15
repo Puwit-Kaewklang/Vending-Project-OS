@@ -8,9 +8,11 @@
 // USE_MOCK = false → เรียก API ของ Flask (ดูส่วน "API" ด้านล่าง)
 const USE_MOCK = true;
 
-const MAX_ITEMS = 10;              // ขวดสูงสุดต่อคำสั่งซื้อ
-const PAYMENT_TIMEOUT_S = 5 * 60;  // เวลาชำระเงิน 5 นาที
-const WARN_AT_S = 60;              // เตือนเมื่อเหลือ 1 นาที
+// ค่า 3 ตัวนี้มาจากหน้าตั้งค่าร้าน (A6) ตัวเลขด้านล่างใช้เมื่อโหลดค่าไม่ได้
+let shopName = "ChillSip";
+let maxItems = 10;                 // ขวดสูงสุดต่อคำสั่งซื้อ
+let paymentTimeoutS = 5 * 60;      // เวลาชำระเงิน (โหมดจำลอง; ของจริงใช้ expires_at จาก backend)
+const WARN_AT_S = 60;            // เตือนเมื่อเหลือ 1 นาที
 const POLL_MS = 2000;              // ถาม backend ทุก 2 วินาทีว่าจ่ายแล้วหรือยัง
 const SUCCESS_RETURN_S = 8;        // ④ สำเร็จ   กลับหน้าแรกเองใน 8 วินาที
 const EXPIRED_RETURN_S = 10;       // ⑤ หมดเวลา  กลับหน้าแรกเองใน 10 วินาที
@@ -67,6 +69,8 @@ const baht = (n) => `${Math.round(n)} บาท`;
                                  ตอบ error ใด ๆ (เช่น ของไม่พอ, server ขัดข้อง) → หน้า ⑦
      GET  /api/orders/<id>       ตอบ:  { id, status }  status = pending | paid | expired | cancelled
      POST /api/orders/<id>/cancel
+     GET  /api/settings          ตอบ:  { shop_name, max_items, payment_timeout_min }
+                                 (ค่าที่หน้าตู้ใช้ ตั้งในหลังบ้านหน้า A6; ไม่ต้องมี PromptPay ID)
    ========================================================= */
 const mock = { seq: 1000, orders: new Map(), failNext: false };
 
@@ -81,7 +85,7 @@ async function apiCreateOrder(items) {
       id,
       total: Math.round(totalPrice()),
       qr_url: null,
-      expiresAt: Date.now() + PAYMENT_TIMEOUT_S * 1000,
+      expiresAt: Date.now() + paymentTimeoutS * 1000,
     };
     mock.orders.set(id, { status: "pending", order, items, stockDeducted: false });
     return order;
@@ -186,7 +190,31 @@ async function apiListDrinks() {
   return res.json();
 }
 
+async function apiGetSettings() {
+  if (USE_MOCK) return MockStore.getSettings();
+  const res = await fetch("/api/settings", { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// ค่าตั้งร้าน: โหลดไม่ได้ก็ใช้ค่าเดิมต่อ ไม่ให้ตู้หยุดขาย
+async function loadSettings() {
+  try {
+    const s = await apiGetSettings();
+    shopName = s.shop_name || shopName;
+    maxItems = s.max_items || maxItems;
+    paymentTimeoutS = (s.payment_timeout_min || paymentTimeoutS / 60) * 60;
+  } catch (err) {
+    console.error("โหลดค่าตั้งร้านไม่สำเร็จ ใช้ค่าเดิม:", err);
+  }
+  document.title = shopName;
+  document.querySelectorAll(".brand").forEach((el) => (el.textContent = shopName));
+  $("catalogNote").textContent = `เลือกได้สูงสุด ${maxItems} ขวดต่อครั้ง`;
+  limitNote.textContent = `ครบ ${maxItems} ขวดแล้ว`;
+}
+
 async function loadDrinks() {
+  await loadSettings();
   try {
     const all = await apiListDrinks();
     // แสดงเฉพาะน้ำที่เปิดขาย เรียงตามลำดับที่ตั้งในหลังบ้าน
@@ -210,12 +238,19 @@ function pruneCart() {
     if (!d || d.stock <= 0) cart.delete(id);
     else if (qty > d.stock) cart.set(id, d.stock);
   }
+  // หลังบ้านลดจำนวนขวดสูงสุด: ตัดจากรายการที่เพิ่มล่าสุดก่อน
+  while (totalCount() > maxItems) {
+    const [lastId, qty] = [...cart].pop();
+    if (qty > 1) cart.set(lastId, qty - 1);
+    else cart.delete(lastId);
+  }
 }
 
 // โหมดจำลอง: หน้า admin แก้ข้อมูลในแท็บอื่น → หน้าตู้โหลดใหม่ทันทีถ้าอยู่หน้าเลือกน้ำ
 // (หน้าอื่นจะได้ข้อมูลใหม่ตอนกลับหน้าแรกอยู่แล้ว)
 window.addEventListener("storage", (e) => {
-  if (USE_MOCK && e.key === MockStore.KEY && view === "select") loadDrinks();
+  const watched = e.key === MockStore.KEY || e.key === MockStore.SETTINGS_KEY;
+  if (USE_MOCK && watched && view === "select") loadDrinks();
 });
 
 function renderCards() {
@@ -267,7 +302,7 @@ function cartLineItems() {
 
 function render() {
   const count = totalCount();
-  const full = count >= MAX_ITEMS;
+  const full = count >= maxItems;
 
   for (const card of grid.children) {
     const d = findDrink(Number(card.dataset.id));
@@ -283,8 +318,8 @@ function render() {
   cartEmpty.hidden = count > 0;
   cartLines.hidden = count === 0;
 
-  countPill.textContent = `${count} / ${MAX_ITEMS}`;
-  countMini.textContent = `${count} / ${MAX_ITEMS} ขวด`;
+  countPill.textContent = `${count} / ${maxItems}`;
+  countMini.textContent = `${count} / ${maxItems} ขวด`;
   limitNote.hidden = !full;
   totalValue.textContent = baht(totalPrice());
   payButton.classList.toggle("is-empty", count === 0);
@@ -302,7 +337,7 @@ grid.addEventListener("click", (e) => {
 
   // ตรวจกฎซ้ำอีกชั้น เผื่อปุ่มยังไม่ทัน disable
   if (next < 0 || next > d.stock) return;
-  if (step > 0 && totalCount() >= MAX_ITEMS) return;
+  if (step > 0 && totalCount() >= maxItems) return;
 
   if (next === 0) cart.delete(id);
   else cart.set(id, next);

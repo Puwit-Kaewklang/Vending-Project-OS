@@ -19,7 +19,7 @@
 
       <ul class="side-menu">
         <li>
-          <a href="#drinks" class="side-link is-active" aria-current="page">
+          <a href="./" class="side-link is-active" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5c0 1-3 2.3-3 5.5v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8c0-3.2-3-4.5-3-5.5V3"/><path d="M7 14h10"/></svg>
             <span>จัดการน้ำ</span>
           </a>
@@ -31,7 +31,7 @@
           </a>
         </li>
         <li>
-          <a href="#settings" class="side-link" data-soon>
+          <a href="settings.html" class="side-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
             <span>ตั้งค่าร้าน</span>
           </a>
@@ -66,6 +66,7 @@
         <button type="button" class="filter-chip" data-filter="inactive">ปิดขาย <span class="chip-count"></span></button>
         <button type="button" class="filter-chip" data-filter="low">ใกล้หมด <span class="chip-count"></span></button>
         <button type="button" class="filter-chip" data-filter="out">หมด <span class="chip-count"></span></button>
+        <span class="filter-hint" id="lowHint"></span>
       </div>
 
       <div class="table-card">
@@ -184,6 +185,7 @@
   </template>
 
   <script src="../mock-store.js"></script>
+  <script src="common.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
