@@ -1,18 +1,63 @@
-"""API หลังบ้าน (admin/) — ยังไม่มีระบบเข้าสู่ระบบ ห้ามเปิดให้สาธารณะเข้าถึง"""
+"""API หลังบ้าน (admin/) — ต้องล็อกอินทุก endpoint ยกเว้น /login"""
 
 from __future__ import annotations
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, session
 
-from . import drinks, orders, settings_store
+from . import auth, drinks, orders, settings_store
 from .api_kiosk import json_body, now
 from .db import get_db
+from .errors import ApiError
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 
 def door():
     return current_app.extensions["lock"]
+
+
+# ---------- เข้าสู่ระบบ ----------
+
+PUBLIC_ENDPOINTS = {"admin.login"}
+
+
+@bp.before_request
+def require_login():
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    if auth.current_admin() is None:
+        raise ApiError(401, "login required")
+    return None
+
+
+@bp.post("/login")
+def login():
+    throttle = current_app.extensions["login_throttle"]
+    ip = request.remote_addr or "?"
+    t = now()
+    if throttle.blocked(ip, t):
+        raise ApiError(429, "too many failed attempts, wait 5 minutes")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ApiError(400, "body must be a JSON object")
+    user = auth.check_password(get_db(), data.get("username"), data.get("password"))
+    if user is None:
+        throttle.fail(ip, t)
+        raise ApiError(401, "wrong username or password")
+    throttle.reset(ip)
+    auth.start_session(user)
+    return jsonify(username=user["username"])
+
+
+@bp.post("/logout")
+def logout():
+    session.clear()
+    return "", 204
+
+
+@bp.get("/me")
+def me():
+    return jsonify(username=auth.current_admin()["username"])
 
 
 # ---------- น้ำ (A3) ----------

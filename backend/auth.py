@@ -10,6 +10,8 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
+from datetime import datetime
 from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -74,3 +76,60 @@ def load_secret_key(config: dict) -> str:
     except OSError:
         pass
     return key
+
+
+# ---------- กันเดารหัสผ่าน ----------
+
+class LoginThrottle:
+    """ผิด MAX_FAILURES ครั้งต่อ IP → ห้ามลองอีก BLOCK_SECONDS (เก็บในหน่วยความจำ รีสตาร์ตแล้วหาย)"""
+
+    MAX_FAILURES = 5
+    BLOCK_SECONDS = 300
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._failures: dict[str, list] = {}  # ip → [จำนวนครั้ง, เวลาเริ่มบล็อก]
+
+    def blocked(self, ip: str, now: datetime) -> bool:
+        with self._lock:
+            entry = self._failures.get(ip)
+            if not entry or entry[1] is None:
+                return False
+            if (now - entry[1]).total_seconds() >= self.BLOCK_SECONDS:
+                del self._failures[ip]
+                return False
+            return True
+
+    def fail(self, ip: str, now: datetime) -> None:
+        with self._lock:
+            entry = self._failures.setdefault(ip, [0, None])
+            entry[0] += 1
+            if entry[0] >= self.MAX_FAILURES:
+                entry[1] = now
+
+    def reset(self, ip: str) -> None:
+        with self._lock:
+            self._failures.pop(ip, None)
+
+
+# ---------- session ----------
+
+def current_admin() -> dict | None:
+    """แอดมินที่ล็อกอินอยู่ใน request นี้ (ตรวจกับฐานข้อมูลทุกครั้ง)"""
+    from flask import g, session
+
+    from .db import get_db
+
+    if "admin" not in g:
+        admin_id, tag = session.get("admin_id"), session.get("pw_tag")
+        g.admin = get_admin(get_db(), admin_id, tag) if admin_id else None
+    return g.admin
+
+
+def start_session(user: dict) -> None:
+    from flask import session
+
+    session.clear()
+    session.permanent = True
+    session["admin_id"] = user["id"]
+    session["pw_tag"] = user["pw_tag"]

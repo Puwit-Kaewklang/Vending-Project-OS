@@ -41,8 +41,22 @@ def app(tmp_path, clock):
 
 
 @pytest.fixture
-def client(app):
+def anon(app):
+    """ผู้ใช้ที่ยังไม่ล็อกอิน (มีบัญชี owner / password123 อยู่ในระบบแล้ว)"""
+    from backend import auth
+    from backend.db import get_db
+
+    with app.app_context():
+        auth.set_password(get_db(), "owner", "password123")
     return app.test_client()
+
+
+@pytest.fixture
+def client(app, anon):
+    """ล็อกอินเป็น owner แล้ว"""
+    res = anon.post("/api/admin/login", json={"username": "owner", "password": "password123"})
+    assert res.status_code == 200
+    return anon
 
 
 @pytest.fixture

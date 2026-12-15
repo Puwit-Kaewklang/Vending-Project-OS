@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
+from urllib.parse import quote
 
-from flask import Flask, send_from_directory
+from flask import Flask, redirect, request, send_from_directory
 
-from . import db
+from . import auth, db
 from .config import load_config
 from .errors import register_error_handlers
 from .events import log_event
@@ -27,6 +29,14 @@ def create_app(config: dict | None = None) -> Flask:
     app.config["JSON_AS_ASCII"] = False
     app.json.ensure_ascii = False
     app.config.setdefault("CLOCK", utcnow)
+
+    # session หลังบ้าน: cookie ลงลายเซ็น อายุ 7 วัน
+    app.secret_key = auth.load_secret_key(app.config)
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_NAME"] = "chillsip_admin"
+    app.extensions["login_throttle"] = auth.LoginThrottle()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -86,8 +96,14 @@ def _register_static(app: Flask) -> None:
     def index():
         return send_from_directory(frontend, "index.html")
 
+    def login_redirect():
+        target = request.full_path.rstrip("?")
+        return redirect(f"/admin/login.html?next={quote(target, safe='')}")
+
     @app.get("/admin/")
     def admin_index():
+        if auth.current_admin() is None:
+            return login_redirect()
         return send_from_directory(frontend, "admin/index.html")
 
     @app.get("/<path:path>")
@@ -95,4 +111,8 @@ def _register_static(app: Flask) -> None:
         if path.startswith("api/"):
             from werkzeug.exceptions import NotFound
             raise NotFound()
+        # หน้าหลังบ้านต้องล็อกอิน (css / js / ฟอนต์ไม่ต้อง)
+        if (path.startswith("admin/") and path.endswith(".html")
+                and path != "admin/login.html" and auth.current_admin() is None):
+            return login_redirect()
         return send_from_directory(frontend, path)
