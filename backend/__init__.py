@@ -9,6 +9,8 @@ from flask import Flask, send_from_directory
 from . import db
 from .config import load_config
 from .errors import register_error_handlers
+from .events import log_event
+from .lock import make_lock
 from .timeutil import utcnow
 
 
@@ -32,9 +34,27 @@ def create_app(config: dict | None = None) -> Flask:
         conn.close()
     app.teardown_appcontext(db.close_db)
 
+    app.extensions["lock"] = _make_door(app)
+
     register_error_handlers(app)
     _register_static(app)
     return app
+
+
+def _make_door(app: Flask):
+    door = make_lock(app.config)
+    db_path = app.config["DB_PATH"]
+
+    def record(kind, order_id, detail):
+        # มาจาก thread ของ timer / gpiozero จึงเปิด connection ของตัวเอง
+        conn = db.connect(db_path)
+        try:
+            log_event(conn, kind, order_id, detail)
+        finally:
+            conn.close()
+
+    door.on_event = record
+    return door
 
 
 def _register_static(app: Flask) -> None:

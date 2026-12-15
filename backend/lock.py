@@ -1,0 +1,147 @@
+"""ตัวคุมกลอนประตู: relay (ปลดล็อก/ล็อก) + reed switch (ประตูเปิด/ปิด)
+
+ปลดล็อกแล้วล็อกกลับเมื่อ
+  - เซนเซอร์บอกว่าประตูถูกเปิดแล้วปิดลง หรือ
+  - ครบ relock_seconds (ลูกค้าไม่เปิดประตู / เซนเซอร์เสีย)
+
+callback ของ gpiozero และ timer ทำงานคนละ thread กับ request จึงต้องใช้ threading.Lock
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from typing import Callable, Optional
+
+log = logging.getLogger("chillsip.lock")
+
+EventCallback = Callable[[str, Optional[int], str], None]
+
+
+class DoorLock:
+    def __init__(self, relock_seconds: float = 60):
+        self.relock_seconds = relock_seconds
+        self.on_event: EventCallback | None = None
+        self._mutex = threading.RLock()
+        self._unlocked = False
+        self._opened = False  # ประตูถูกเปิดตั้งแต่ปลดล็อกครั้งล่าสุดหรือยัง
+        self._order_id: int | None = None
+        self._timer: threading.Timer | None = None
+
+    # ---------- ฮาร์ดแวร์ (คลาสลูกเขียนทับ) ----------
+    def _set_relay(self, energised: bool) -> None:
+        raise NotImplementedError
+
+    # ---------- สถานะ ----------
+    @property
+    def is_unlocked(self) -> bool:
+        return self._unlocked
+
+    def unlock(self, reason: str, order_id: int | None = None) -> None:
+        with self._mutex:
+            self._order_id = order_id
+            self._opened = False
+            self._set_relay(True)
+            self._unlocked = True
+            self._restart_timer()
+        self._emit("unlock", reason)
+
+    def lock(self, reason: str = "") -> None:
+        with self._mutex:
+            self._cancel_timer()
+            if not self._unlocked:
+                return
+            self._set_relay(False)
+            self._unlocked = False
+            order_id = self._order_id
+        self._emit("lock", reason, order_id)
+
+    def close(self) -> None:
+        """ปิดตอนหยุด server: ล็อกประตูและหยุด timer"""
+        with self._mutex:
+            self._cancel_timer()
+            if self._unlocked:
+                self._set_relay(False)
+                self._unlocked = False
+
+    # ---------- เหตุการณ์จากเซนเซอร์ ----------
+    def _door_opened(self) -> None:
+        with self._mutex:
+            self._opened = True
+        self._emit("door_open")
+
+    def _door_closed(self) -> None:
+        self._emit("door_closed")
+        with self._mutex:
+            should_lock = self._unlocked and self._opened
+        if should_lock:
+            self.lock("door_closed")
+
+    # ---------- ภายใน ----------
+    def _restart_timer(self) -> None:
+        self._cancel_timer()
+        self._timer = threading.Timer(self.relock_seconds, self.lock, kwargs={"reason": "timeout"})
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _cancel_timer(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _emit(self, kind: str, detail: str = "", order_id: int | None = None) -> None:
+        if order_id is None:
+            order_id = self._order_id
+        log.info("door %s order=%s %s", kind, order_id, detail)
+        if self.on_event is not None:
+            try:
+                self.on_event(kind, order_id, detail)
+            except Exception:  # บันทึก event พลาดต้องไม่ทำให้ประตูค้าง
+                log.exception("failed to record door event %s", kind)
+
+
+class MockDoor(DoorLock):
+    """ไม่มีฮาร์ดแวร์ (โน้ตบุ๊ก / test): แค่เขียน log"""
+
+    def _set_relay(self, energised: bool) -> None:
+        log.info("[mock] relay %s", "ON (unlocked)" if energised else "OFF (locked)")
+
+    def simulate_open(self) -> None:
+        self._door_opened()
+
+    def simulate_close(self) -> None:
+        self._door_closed()
+
+
+class GpioDoor(DoorLock):
+    """Raspberry Pi จริง: relay ที่ relay_pin, reed switch ที่ door_pin (ต่อลง GND, ใช้ pull-up)"""
+
+    def __init__(self, relay_pin: int, door_pin: int, relock_seconds: float = 60):
+        super().__init__(relock_seconds)
+        from gpiozero import Button, OutputDevice  # มีเฉพาะบน Pi
+
+        self._relay = OutputDevice(relay_pin, active_high=True, initial_value=False)
+        # แม่เหล็กอยู่ใกล้ (ประตูปิด) = วงจรต่อ = pressed
+        self._sensor = Button(door_pin, pull_up=True, bounce_time=0.05)
+        self._sensor.when_released = self._door_opened
+        self._sensor.when_pressed = self._door_closed
+
+    def _set_relay(self, energised: bool) -> None:
+        if energised:
+            self._relay.on()
+        else:
+            self._relay.off()
+
+    def close(self) -> None:
+        super().close()
+        self._sensor.close()
+        self._relay.close()
+
+
+def make_lock(config: dict) -> DoorLock:
+    kind = config["LOCK"]
+    if kind == "mock":
+        return MockDoor(relock_seconds=config["RELOCK_SECONDS"])
+    if kind == "gpio":
+        return GpioDoor(config["RELAY_PIN"], config["DOOR_PIN"], relock_seconds=config["RELOCK_SECONDS"])
+    raise ValueError(f"unknown CHILLSIP_LOCK: {kind!r} (use 'mock' or 'gpio')")
