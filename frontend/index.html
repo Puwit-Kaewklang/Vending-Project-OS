@@ -117,7 +117,7 @@
   <section class="view screen" id="view-success" aria-label="ชำระเงินสำเร็จ" hidden>
     <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
     <div class="screen-body">
-      <div class="status-icon">
+      <div class="status-icon" id="successIcon">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="5" y="11" width="14" height="10" rx="2.5"/>
           <path d="M8 11V7.5a4 4 0 0 1 7.6-1.8"/>
@@ -127,6 +127,22 @@
       <h1 class="screen-title">ชำระเงินสำเร็จ</h1>
       <p class="status-lead">ประตูปลดล็อกแล้ว หยิบน้ำได้เลย</p>
       <p class="screen-sub">กรุณาปิดประตูให้สนิทหลังหยิบน้ำ</p>
+      <!-- บิล + QR รับใบเสร็จ: แสดงเมื่อบอท Telegram ของร้านพร้อม -->
+      <div class="receipt" id="receipt" hidden>
+        <div class="receipt-bill">
+          <p class="receipt-title">บิล <span id="receiptOrderId"></span></p>
+          <ul class="summary-lines" id="receiptLines"></ul>
+          <div class="summary-total">
+            <span class="summary-label">รวม</span>
+            <strong class="summary-value" id="receiptTotal"></strong>
+          </div>
+        </div>
+        <div class="receipt-qr">
+          <div class="qr-box"><img id="receiptQr" alt="QR รับใบเสร็จทาง Telegram" draggable="false"></div>
+          <p class="qr-caption"><strong>รับใบเสร็จทาง Telegram</strong><br>สแกนแล้วกด Start ในแชท</p>
+        </div>
+      </div>
+      <button type="button" class="cta-button home-button" id="receiptDone" hidden>กลับหน้าแรก</button>
       <p class="countdown-note">กลับหน้าแรกใน <strong class="countdown">8</strong> วินาที</p>
     </div>
   </section>

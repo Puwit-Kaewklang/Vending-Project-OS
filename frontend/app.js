@@ -15,6 +15,7 @@ let paymentTimeoutS = 5 * 60;      // เวลาชำระเงิน (โ�
 const WARN_AT_S = 60;            // เตือนเมื่อเหลือ 1 นาที
 const POLL_MS = 2000;              // ถาม backend ทุก 2 วินาทีว่าจ่ายแล้วหรือยัง
 const SUCCESS_RETURN_S = 8;        // ④ สำเร็จ   กลับหน้าแรกเองใน 8 วินาที
+const RECEIPT_RETURN_S = 45;       // ④ ถ้ามี QR ใบเสร็จ: ให้เวลาหยิบน้ำและสแกน (กดกลับเองได้)
 const EXPIRED_RETURN_S = 10;       // ⑤ หมดเวลา  กลับหน้าแรกเองใน 10 วินาที
 const CANCELLED_RETURN_S = 5;      // ⑥ ยกเลิก   กลับหน้าแรกเองใน 5 วินาที
 const IDLE_RESET_MS = 60 * 1000;   // ไม่มีคนใช้ 60 วินาที → เริ่มใหม่
@@ -72,6 +73,7 @@ const baht = (n) => `${Math.round(n)} บาท`;
                                  ตอบ:  { id, total, qr_url, expires_at }   (expires_at = ISO 8601)
                                  ตอบ error ใด ๆ (เช่น ของไม่พอ, server ขัดข้อง) → หน้า ⑦
      GET  /api/orders/<id>       ตอบ:  { id, status }  status = pending | paid | expired | cancelled
+                                 จ่ายแล้วและบอท Telegram พร้อม มี receipt { items, total, qr_url } ด้วย
      POST /api/orders/<id>/cancel
      GET  /api/settings          ตอบ:  { shop_name, max_items, payment_timeout_min,
                                          contact_text, line_id, line_qr }
@@ -120,7 +122,7 @@ async function apiCreateOrder(items) {
   return { ...data, expiresAt: Date.parse(data.expires_at) };
 }
 
-async function apiGetOrderStatus(id) {
+async function apiGetOrder(id) {
   if (USE_MOCK) {
     const m = mock.orders.get(id);
     const before = m.status;
@@ -142,11 +144,11 @@ async function apiGetOrderStatus(id) {
       }
       MockStore.saveDrinks(all);
     }
-    return m.status;
+    return { status: m.status };
   }
   const res = await fetch(`/api/orders/${id}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()).status;
+  return res.json();
 }
 
 async function apiCancelOrder(id) {
@@ -408,13 +410,16 @@ function cartLineItems() {
   const items = [];
   for (const d of drinks) {
     const qty = cart.get(d.id);
-    if (!qty) continue;
-    const li = document.createElement("li");
-    li.innerHTML = `<span>${escapeHtml(d.name)} <span class="line-qty">× ${qty}</span></span>
-                    <span class="line-total">${baht(d.price * qty)}</span>`;
-    items.push(li);
+    if (qty) items.push(lineItem(d.name, d.price, qty));
   }
   return items;
+}
+
+function lineItem(name, price, quantity) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span>${escapeHtml(name)} <span class="line-qty">× ${quantity}</span></span>
+                  <span class="line-total">${baht(price * quantity)}</span>`;
+  return li;
 }
 
 function render() {
@@ -543,9 +548,9 @@ async function checkPayment() {
   checking = true;
   const orderId = currentOrder.id;
   try {
-    const status = await apiGetOrderStatus(orderId);
+    const { status, receipt } = await apiGetOrder(orderId);
     if (!currentOrder || currentOrder.id !== orderId) return; // ออกจากหน้านี้ไปแล้ว
-    if (status === "paid") handlePaid();
+    if (status === "paid") handlePaid(receipt);
     else if (status === "expired" || secondsLeft() === 0) handleExpired();
     else if (status === "cancelled") backToStart();
   } catch (err) {
@@ -614,10 +619,29 @@ function fakeQrSvg(seed) {
 /* =========================================================
    ④ สำเร็จ
    ========================================================= */
-function handlePaid() {
+function handlePaid(receipt) {
   // ประตูปลดล็อกเป็นหน้าที่ของ backend (GPIO) เมื่อยืนยันว่าเงินเข้าแล้ว
-  showStatusScreen("success", SUCCESS_RETURN_S);
+  renderReceipt(receipt);
+  showStatusScreen("success", receipt ? RECEIPT_RETURN_S : SUCCESS_RETURN_S);
 }
+
+// บิลพร้อม QR รับใบเสร็จทาง Telegram; ไม่มี receipt (ร้านไม่ได้เปิดบอท / เน็ตล่ม) = หน้าสำเร็จแบบเดิม
+function renderReceipt(receipt) {
+  $("receipt").hidden = $("receiptDone").hidden = !receipt;
+  $("successIcon").hidden = Boolean(receipt); // เว้นที่ให้บิล
+  if (!receipt) return;
+  $("receiptOrderId").textContent = `#${currentOrder.id}`;
+  // ราคาจาก server ไม่ใช่จากตะกร้า: ร้านแก้ราคาตอนหน้านี้เปิดค้าง บิลก็ยังบวกตรงกับยอดที่จ่าย
+  $("receiptLines").replaceChildren(...receipt.items.map((i) => lineItem(i.name, i.price, i.quantity)));
+  $("receiptTotal").textContent = baht(receipt.total);
+  $("receiptQr").src = receipt.qr_url;
+}
+
+// รูป QR โหลดไม่ได้ (บอทเพิ่งหลุดพอดี): ซ่อนบิล ไม่ให้ลูกค้าเห็นรูปแตก
+$("receiptQr").addEventListener("error", () => {
+  $("receipt").hidden = true;
+  $("successIcon").hidden = false;
+});
 
 /* =========================================================
    ส่วนกลาง

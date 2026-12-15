@@ -45,6 +45,8 @@ A low-cost controller built on a **Raspberry Pi 3** is added to the fridge:
 - Dynamic PromptPay QR code with a countdown timer
 - Automatic door unlock after a confirmed payment, and automatic relock
 - Back-office for drinks, prices, stock, sales, and shop settings
+- Optional receipt by Telegram: the customer scans a QR code on the paid bill
+- Telegram alerts for the shop owner: which drinks just left the fridge, how many bottles are left, and today's total
 - System and event logs for troubleshooting and auditing
 
 ---
@@ -79,7 +81,7 @@ flowchart TD
 3. **Pay** — The screen shows a PromptPay QR code for the exact total and a countdown. The countdown turns orange when 1 minute is left.
 4. **Confirm** — The payment-checking component tells the server that the order has been paid.
 5. **Unlock** — If the payment arrives before the expiry time, the server marks the order `paid`, reduces the stock, and immediately triggers the door unlock.
-6. **Take drinks** — The screen shows "Door unlocked, please take your drinks".
+6. **Take drinks** — The screen shows "Door unlocked, please take your drinks" and the bill. A customer who wants a receipt scans the QR code on the bill and gets it in Telegram.
 7. **Relock** — When the door sensor reports that the door is closed (or after a timeout), the door locks again and the screen returns to the start page.
 
 ### 2.3 Order Status
@@ -122,7 +124,7 @@ flowchart LR
     L --> S[Restock]
     L --> R[View sales and orders]
     L --> P[Resolve late payments]
-    L --> T[Shop settings<br/>PromptPay ID, payment time, max bottles]
+    L --> T[Shop settings<br/>PromptPay ID, payment time, max bottles, Telegram alerts]
 ```
 
 ---

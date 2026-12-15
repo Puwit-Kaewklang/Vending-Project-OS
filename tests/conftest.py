@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fake_telegram import TOKEN, FakeApi
 
 from backend import create_app
 
@@ -31,6 +32,8 @@ def app(tmp_path, clock):
         "PAYMENT_SECRET": "s3cret",
         "PROMPTPAY_ID": "0812345678",
         "RELOCK_SECONDS": 60,
+        # ว่างเสมอ: test ต้องไม่ส่ง Telegram จริง ถึงเครื่องที่รันจะตั้ง env ไว้
+        "TELEGRAM_TOKEN": "",
     })
     app.config["CLOCK"] = clock
     app.config["TESTING"] = True
@@ -81,3 +84,19 @@ def door(app):
 
     d.unlock = recording_unlock
     return d
+
+
+@pytest.fixture
+def api():
+    return FakeApi()
+
+
+@pytest.fixture
+def live(app, api, monkeypatch):
+    """บอทของ app ที่ต่อกับ Telegram ปลอมแล้ว"""
+    b = app.extensions["telegram"]
+    b._token = TOKEN
+    monkeypatch.setattr(b, "_call", api)
+    b._step()
+    api.calls.clear()
+    return b

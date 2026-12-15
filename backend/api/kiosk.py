@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+from datetime import datetime
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
@@ -10,8 +11,12 @@ from ..core import drinks, orders, settings_store
 from ..db import get_db
 from ..errors import ApiError
 from ..core.promptpay import build_payload, qr_png
+from ..core.telegram import receipt_code
 
 bp = Blueprint("kiosk", __name__, url_prefix="/api")
+
+# ขอ QR รับใบเสร็จได้ไม่กี่นาทีหลังจ่าย: API หน้าตู้ไม่ต้องล็อกอิน กันคนไล่เลขบิลดูยอดขายเก่า
+RECEIPT_QR_S = 300
 
 
 def now():
@@ -45,7 +50,28 @@ def create_order():
 @bp.get("/orders/<int:order_id>")
 def order_status(order_id):
     o = orders.get_order(get_db(), now(), order_id)
-    return jsonify(id=o["id"], status=o["status"])
+    body = {"id": o["id"], "status": o["status"]}
+    if _receipt_link(o):
+        body["receipt"] = {"items": o["items"], "total": o["total"],
+                           "qr_url": f"/api/orders/{o['id']}/receipt-qr.png"}
+    return jsonify(body)
+
+
+def _receipt_link(order: dict) -> str | None:
+    """ลิงก์ Telegram ของบิลที่เพิ่งจ่าย; None = ยังไม่จ่าย / นานเกินไปแล้ว / บอทไม่พร้อม"""
+    if order["status"] != "paid":
+        return None
+    if (now() - datetime.fromisoformat(order["paid_at"])).total_seconds() > RECEIPT_QR_S:
+        return None
+    return current_app.extensions["telegram"].link(receipt_code(current_app.secret_key, order["id"]))
+
+
+@bp.get("/orders/<int:order_id>/receipt-qr.png")
+def receipt_qr(order_id):
+    link = _receipt_link(orders.get_order(get_db(), now(), order_id))
+    if link is None:
+        raise ApiError(404, "no receipt link for this order")
+    return Response(qr_png(link), mimetype="image/png", headers={"Cache-Control": "no-store"})
 
 
 @bp.get("/orders/<int:order_id>/qr.png")
@@ -71,5 +97,6 @@ def order_paid(order_id):
     given = request.headers.get("X-Payment-Secret", "")
     if not secret or not hmac.compare_digest(secret.encode(), given.encode()):
         raise ApiError(403, "invalid payment secret")
-    o = orders.confirm_payment(get_db(), now(), order_id, current_app.extensions["lock"], "api")
+    ext = current_app.extensions
+    o = orders.confirm_payment(get_db(), now(), order_id, ext["lock"], "api", ext["telegram"])
     return jsonify(id=o["id"], status=o["status"])

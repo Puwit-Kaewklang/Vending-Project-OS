@@ -208,6 +208,109 @@ window.addEventListener("beforeunload", (e) => {
   if (isDirty()) e.preventDefault();
 });
 
+/* =========================================================
+   แจ้งเตือนทาง Telegram: คนที่ได้รับ + QR เชื่อมคนใหม่ (มีผลทันที ไม่เกี่ยวกับปุ่มบันทึก)
+     GET    /api/admin/telegram              ตอบ: { bot, owners: [{ id, name, added_at }] }  bot = null คือบอทไม่พร้อม
+     POST   /api/admin/telegram/link         ตอบ: { url, qr, expires_in }  qr = รูปแบบ data URL · 503 = บอทไม่พร้อม
+     DELETE /api/admin/telegram/owners/<id>
+   ========================================================= */
+const TELEGRAM_POLL_MS = 3000;
+const fmtSince = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+let telegram = null;  // คำตอบล่าสุดของ GET /api/admin/telegram
+let telegramAsk = 0;  // เลขคำขอล่าสุด: คำตอบเก่าที่มาช้าต้องไม่ทับของใหม่
+let linkTimer = null;
+
+async function loadTelegram() {
+  const ask = ++telegramAsk;
+  let next;
+  try {
+    next = USE_MOCK ? { bot: null, owners: [] } : await request("GET", "/api/admin/telegram");
+  } catch {
+    return; // รอบหน้าถามใหม่
+  }
+  if (ask !== telegramAsk || JSON.stringify(next) === JSON.stringify(telegram)) return;
+  // เชื่อมซ้ำได้ id เดิมแต่เวลาใหม่ จึงเทียบทั้งสองอย่าง
+  const joined = telegram && next.owners.find((o) => !telegram.owners.some((x) => x.id === o.id && x.added_at === o.added_at));
+  if (joined && !$("ownerLink").hidden) {
+    hideLink();
+    showToast(`เชื่อมกับ ${joined.name} แล้ว`);
+  }
+  telegram = next;
+  renderTelegram();
+}
+
+function renderTelegram() {
+  const { bot, owners } = telegram;
+  $("botOff").hidden = Boolean(bot);
+  $("ownerAdd").hidden = !bot;
+  if (!bot) hideLink();
+  $("ownerEmpty").hidden = owners.length > 0 || !bot;
+  $("ownerList").hidden = owners.length === 0;
+  $("ownerList").replaceChildren(...owners.map((o) => {
+    const li = document.createElement("li");
+    li.className = "owner-row";
+    li.innerHTML = `
+      <div class="owner-who"><span class="owner-name"></span><span class="owner-since"></span></div>
+      <button type="button" class="text-button owner-remove">เลิกแจ้ง</button>`;
+    li.querySelector(".owner-name").textContent = o.name;
+    li.querySelector(".owner-name").title = o.name;
+    li.querySelector(".owner-since").textContent = `เชื่อมเมื่อ ${fmtSince.format(new Date(o.added_at))}`;
+    const remove = li.querySelector(".owner-remove");
+    remove.setAttribute("aria-label", `เลิกแจ้ง ${o.name}`);
+    remove.addEventListener("click", () => removeOwner(o));
+    return li;
+  }));
+}
+
+function hideLink() {
+  clearTimeout(linkTimer);
+  $("ownerLink").hidden = true;
+  $("ownerAdd").textContent = "เชื่อม Telegram";
+}
+
+$("ownerAdd").addEventListener("click", async () => {
+  if (!$("ownerLink").hidden) return hideLink();
+  const button = $("ownerAdd");
+  button.disabled = true;
+  try {
+    const link = await request("POST", "/api/admin/telegram/link");
+    $("ownerQr").src = link.qr;
+    $("ownerOpen").href = link.url;
+    $("ownerLink").hidden = false;
+    button.textContent = "ซ่อน QR";
+    linkTimer = setTimeout(hideLink, link.expires_in * 1000);
+  } catch (err) {
+    console.error("สร้าง QR เชื่อม Telegram ไม่สำเร็จ:", err);
+    showToast("สร้าง QR ไม่สำเร็จ บอทอาจหลุดการเชื่อมต่อ");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function removeOwner(o) {
+  const ok = await confirmAction(
+    `เลิกแจ้ง ${o.name}?`,
+    "คนนี้จะไม่ได้รับข้อความเมื่อน้ำออกจากตู้อีก เชื่อมใหม่ได้ทุกเมื่อ",
+    "เลิกแจ้ง"
+  );
+  if (!ok) return;
+  try {
+    await request("DELETE", `/api/admin/telegram/owners/${o.id}`);
+    showToast(`เลิกแจ้ง ${o.name} แล้ว`);
+  } catch (err) {
+    console.error("เลิกแจ้งเตือนไม่สำเร็จ:", err);
+    showToast("เลิกแจ้งไม่สำเร็จ กรุณาลองใหม่");
+  }
+  loadTelegram();
+}
+
+// ถามซ้ำเรื่อย ๆ: มีคนกด Start, แท็บอื่นเลิกแจ้ง หรือบอทหลุด/กลับมา หน้านี้จะเปลี่ยนตามเอง
+(async function pollTelegram() {
+  if (!document.hidden) await loadTelegram();
+  setTimeout(pollTelegram, TELEGRAM_POLL_MS);
+})();
+
 // โหมดจำลอง: รีเซ็ตแล้วโหลดใหม่ + แท็บอื่นแก้ค่า (ถ้าหน้านี้ไม่มีอะไรค้างแก้อยู่)
 if (USE_MOCK) {
   window.onMockReset = loadSettings;

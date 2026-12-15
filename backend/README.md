@@ -9,7 +9,7 @@ Flask + SQLite เสิร์ฟหน้าเว็บใน `frontend/` แ�
 backend/
 ├── __init__.py        create_app() สร้างแอป เสิร์ฟหน้าเว็บ ลงทะเบียน API
 ├── __main__.py        python -m backend รัน server ด้วย waitress / create-admin
-├── config.py          ค่าตั้งจาก environment variable (CHILLSIP_*)
+├── config.py          ค่าตั้งจาก environment variable (CHILLSIP_*) และไฟล์ telegram.secret
 ├── errors.py          ApiError → ตอบเป็น JSON
 ├── timeutil.py        เวลา UTC ในฐานข้อมูล ↔ +07:00 ใน API
 ├── api/               endpoint (Flask blueprint)
@@ -22,7 +22,9 @@ backend/
 │   ├── settings_store.py  ค่าตั้งร้าน
 │   ├── auth.py        บัญชีหลังบ้าน, session, กันเดารหัส
 │   ├── events.py      event log (ตาราง events)
-│   └── promptpay.py   สร้าง QR PromptPay เอง
+│   ├── promptpay.py   สร้าง QR PromptPay เอง
+│   ├── telegram.py    บอท Telegram: ส่งใบเสร็จให้ลูกค้าที่สแกน QR ในบิล
+│   └── owners.py      เจ้าของร้านที่รับแจ้งเตือนทาง Telegram เมื่อน้ำออกจากตู้
 ├── db/                SQLite: connection, transaction, น้ำตั้งต้นจาก frontend/drinks.json
 │   └── schema.sql
 └── hardware/
@@ -50,7 +52,7 @@ python -m venv .venv
 
 1. ลูกค้าเลือกน้ำบนหน้าตู้ → กดชำระเงิน → ขึ้น QR PromptPay + นับถอยหลัง
 2. เจ้าของร้านเห็นเงินเข้าแอปธนาคาร → หลังบ้าน **ประวัติการขาย** → เปิดบิล → **ยืนยันเงินเข้า**
-3. ทันเวลา → บิล `paid` ตัดสต็อก ประตูปลดล็อก หน้าตู้ขึ้น "ชำระเงินสำเร็จ"
+3. ทันเวลา → บิล `paid` ตัดสต็อก ประตูปลดล็อก หน้าตู้ขึ้น "ชำระเงินสำเร็จ" พร้อมบิลและ QR รับใบเสร็จ (ถ้าเปิดบอท Telegram)
    หมดเวลาแล้ว → บิล `paid_late` ประตูไม่เปิด จัดการต่อด้วย "คืนเงินแล้ว" / "ให้น้ำแล้ว" (ให้น้ำ = ปลดล็อกหนึ่งรอบ)
 4. ประตูล็อกกลับเมื่อเซนเซอร์เห็นว่าเปิดแล้วปิด หรือครบ `CHILLSIP_RELOCK_SECONDS`
 
@@ -65,6 +67,7 @@ python -m venv .venv
 | `CHILLSIP_DOOR_PIN` | `27` | ขา GPIO (BCM) ของ reed switch (ต่อลง GND) |
 | `CHILLSIP_RELOCK_SECONDS` | `60` | ล็อกกลับเองหลังปลดล็อกกี่วินาที |
 | `CHILLSIP_PAYMENT_SECRET` | ว่าง | รหัสลับของ `POST /api/orders/<id>/paid` ว่าง = ปิดช่องทางนี้ |
+| `CHILLSIP_TELEGRAM_TOKEN` | ว่าง | token ของบอทจาก @BotFather ว่าง = ปิดบอท บิลบนจอไม่มี QR ใบเสร็จ และไม่แจ้งเตือนเจ้าของร้าน |
 | `CHILLSIP_DB` | `chillsip.db` | ไฟล์ฐานข้อมูล |
 | `CHILLSIP_IMAGES_DIR` | `images/` ข้างไฟล์ฐานข้อมูล | โฟลเดอร์เก็บรูปน้ำที่อัปโหลดจากหลังบ้าน |
 | `CHILLSIP_SECRET_KEY` | สร้างไฟล์ `<DB>.secret` เอง | กุญแจลงลายเซ็น cookie ของหลังบ้าน |
@@ -110,7 +113,7 @@ sudo cp deploy/chillsip.service /etc/systemd/system/
 sudo chmod 644 /etc/systemd/system/chillsip.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now chillsip
-journalctl -u chillsip -f   # ต้องเห็น "ChillSip listening on http://0.0.0.0:8000 (lock=gpio)"
+journalctl -u chillsip -f   # ต้องเห็น "ChillSip listening on http://0.0.0.0:8000 (lock=gpio, telegram=off)"
 ```
 
 - `CHILLSIP_RELAY_ACTIVE_LOW=1`: ล็อกอยู่ = ขา relay HIGH (LED ติด), ปลดล็อก = LOW (LED ดับ) ใช้กับบอร์ด relay แบบ low-level trigger ด้วย ตั้ง `0` หรือลบบรรทัดทิ้ง = กลับด้าน
@@ -160,6 +163,46 @@ sudo systemctl restart chillsip
 ```bash
 curl -X POST -H "X-Payment-Secret: <รหัสลับ>" http://localhost:8000/api/orders/1001/paid
 ```
+
+## ใบเสร็จทาง Telegram
+
+จ่ายสำเร็จแล้วบิลบนหน้าตู้มี QR ลูกค้าที่อยากได้ใบเสร็จสแกนแล้วกด **Start** บอทส่งให้ทันที ใครไม่อยากได้ก็ข้ามไป
+(Telegram ไม่ให้บอททักคนก่อน จึงให้ลูกค้าพิมพ์ชื่อ Telegram แล้วส่งไปเลยไม่ได้)
+
+ตั้งค่าครั้งเดียว:
+
+1. ใน Telegram คุยกับ **@BotFather** → `/newbot` → ตั้งชื่อ → ได้ token
+2. สร้างไฟล์ `telegram.secret` ในโฟลเดอร์โปรเจค (ไม่ขึ้น git) ใส่บรรทัดเดียว: `CHILLSIP_TELEGRAM_TOKEN=<token>`
+3. เปิด server ใหม่ ต้องขึ้น `telegram=on` แล้วตามด้วย `telegram connected as @<ชื่อบอท>`
+
+บน Pi ใส่บรรทัดเดียวกันใน `/etc/chillsip.env` แทน แล้ว `sudo systemctl restart chillsip` (ตั้งทั้งสองที่ ใช้ค่าใน env)
+
+- **token หนึ่งตัวใช้ได้ทีละ server** เปิดสองเครื่องพร้อมกัน Telegram ตอบ `409 Conflict` และ QR จะมา ๆ หาย ๆ ทดสอบบนโน้ตบุ๊กให้สร้างบอทแยกอีกตัว
+- token = สิทธิ์คุมบอท ห้ามใส่ใน git หรือส่งต่อในแชท ถ้าหลุดให้พิมพ์ `/revoke` ใน BotFather แล้วใช้ token ใหม่
+- เน็ตล่มหรือต่อ Telegram ไม่ได้ บิลจะไม่มี QR การขายและประตูทำงานปกติ ต่อได้แล้ว QR กลับมาเอง
+- ผลการส่งอยู่ใน event log: `telegram_sent` / `telegram_failed` พร้อมสาเหตุ (`customer` = ลูกค้า, `shop <ชื่อ>` = เจ้าของร้าน)
+
+## แจ้งเตือนเจ้าของร้านทาง Telegram
+
+ใช้บอทตัวเดียวกับใบเสร็จ ทุกครั้งที่น้ำออกจากตู้ บอทบอกทุกคนที่เชื่อมไว้:
+
+```
+📦 น้ำออกจากตู้ (บิล #1003)
+• น้ำดื่ม × 2 (เหลือ 10 ขวด)
+• โคล่า × 1 (เหลือ 2 ขวด ⚠️ ใกล้หมด)
+รวม 37 บาท
+
+วันนี้ออกไปแล้ว 8 ขวด: น้ำดื่ม 5, โคล่า 3
+```
+
+เชื่อม: หลังบ้าน → **ตั้งค่าร้าน** → แจ้งเตือนทาง Telegram → **เชื่อม Telegram** → สแกน QR ด้วยมือถือของคนที่จะรับ → กด **Start**
+เชื่อมได้หลายคน เอาออกได้ด้วยปุ่ม "เลิกแจ้ง" ที่ชื่อ
+
+- แจ้งเมื่อบิลจ่ายทันเวลา และเมื่อกด "ให้น้ำแล้ว" กับบิลจ่ายช้า · ถ้าประตูไม่ยอมเปิด ข้อความขึ้นต้นด้วย "⚠️ ประตูไม่เปิด" แทน
+- "ใกล้หมด" ใช้เกณฑ์เดียวกับในหน้าตั้งค่าร้าน
+- QR เชื่อมใช้ได้ 10 นาที ใครสแกนก็เห็นยอดขาย ตรวจได้จากรายชื่อในการ์ดเดียวกัน
+- เน็ตล่มตอนขาย: ลองส่ง 3 ครั้งแล้วข้าม ข้อความของบิลนั้นไม่ตามมาทีหลัง แต่ยอด "วันนี้" ในข้อความถัดไปยังครบ
+- เปลี่ยนบอทหรือเริ่มฐานข้อมูลใหม่ ทุกคนต้องเชื่อมอีกครั้ง
 
 ## ดู event log
 

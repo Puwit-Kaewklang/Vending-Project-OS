@@ -23,11 +23,14 @@ def serve_app() -> None:
 
     app = create_app()
     host, port = app.config["HOST"], app.config["PORT"]
-    logging.getLogger("chillsip").info("ChillSip listening on http://%s:%s (lock=%s)",
-                                       host, port, app.config["LOCK"])
+    logging.getLogger("chillsip").info("ChillSip listening on http://%s:%s (lock=%s, telegram=%s)",
+                                       host, port, app.config["LOCK"],
+                                       "on" if app.extensions["telegram"].enabled else "off")
+    app.extensions["telegram"].start()
     try:
         serve(app, host=host, port=port, threads=4)
     finally:
+        app.extensions["telegram"].close()
         app.extensions["lock"].close()
 
 

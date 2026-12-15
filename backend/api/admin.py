@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 
 from flask import Blueprint, current_app, jsonify, request, session
 
-from ..core import auth, drinks, orders, settings_store
+from ..core import auth, drinks, orders, owners, settings_store
 from .kiosk import json_body, now
 from ..db import get_db
 from ..errors import ApiError
 from ..core.events import log_event
+from ..core.promptpay import qr_png
 
 log = logging.getLogger("chillsip")
 
@@ -19,6 +21,10 @@ bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 def door():
     return current_app.extensions["lock"]
+
+
+def telegram():
+    return current_app.extensions["telegram"]
 
 
 def images_dir() -> str:
@@ -123,13 +129,14 @@ def list_orders():
 @bp.post("/orders/<int:order_id>/resolve")
 def resolve_order(order_id):
     body = json_body()
-    return jsonify(orders.resolve_order(get_db(), now(), order_id, body.get("action"), body.get("note"), door()))
+    return jsonify(orders.resolve_order(get_db(), now(), order_id, body.get("action"), body.get("note"),
+                                        door(), telegram()))
 
 
 @bp.post("/orders/<int:order_id>/confirm-payment")
 def confirm_payment(order_id):
     """เจ้าของร้านเห็นเงินเข้าแอปธนาคารแล้วกดยืนยัน"""
-    return jsonify(orders.confirm_payment(get_db(), now(), order_id, door(), "admin"))
+    return jsonify(orders.confirm_payment(get_db(), now(), order_id, door(), "admin", telegram()))
 
 
 # ---------- ค่าตั้งร้าน (A6) ----------
@@ -144,6 +151,31 @@ def save_settings():
     conn = get_db()
     settings_store.save_settings(conn, json_body())
     return jsonify(settings_store.admin_settings(conn, current_app.config["PROMPTPAY_ID"]))
+
+
+# ---------- แจ้งเตือนเจ้าของร้านทาง Telegram (A6) ----------
+
+@bp.get("/telegram")
+def telegram_status():
+    """bot = None: ยังไม่ได้ตั้ง token หรือ server ต่อ Telegram ไม่ได้"""
+    bot = telegram()
+    return jsonify(bot=bot.username if bot.online else None, owners=owners.list_owners(get_db()))
+
+
+@bp.post("/telegram/link")
+def telegram_link():
+    """ลิงก์ให้เจ้าของร้านเปิดหรือสแกนแล้วกด Start เพื่อรับแจ้งเตือน"""
+    url = telegram().link(owners.link_code(current_app.secret_key, now()))
+    if url is None:
+        raise ApiError(503, "telegram bot is not connected")
+    qr = "data:image/png;base64," + base64.b64encode(qr_png(url)).decode()
+    return jsonify(url=url, qr=qr, expires_in=owners.LINK_S)
+
+
+@bp.delete("/telegram/owners/<int:owner_id>")
+def remove_telegram_owner(owner_id):
+    owners.remove_owner(get_db(), now(), owner_id, by=auth.current_admin()["username"])
+    return "", 204
 
 
 # ---------- ประตู ----------

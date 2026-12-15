@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 
 from ..db import transaction
 from ..errors import ApiError
+from . import owners
 from .events import log_event
 from .settings_store import get_settings
 from ..timeutil import bkk_day_bounds, to_api, to_db
@@ -165,11 +166,15 @@ def cancel_order(conn: sqlite3.Connection, now: datetime, order_id: int) -> None
 
 # ---------- ตัดสต็อก ----------
 
-def _deduct_stock(conn: sqlite3.Connection, order_id: int, now: datetime) -> None:
-    """ตัดสต็อกตามบิล ไม่ให้ต่ำกว่า 0; ถ้าไม่พอบันทึก stock_short ให้เจ้าของร้านเห็น"""
+def _deduct_stock(conn: sqlite3.Connection, order_id: int, now: datetime) -> list[dict]:
+    """ตัดสต็อกตามบิล ไม่ให้ต่ำกว่า 0; ถ้าไม่พอบันทึก stock_short ให้เจ้าของร้านเห็น
+
+    คืนรายการที่ออกจากตู้ [{name, quantity, left}] left ติดลบ = ในตู้มีไม่พอ
+    """
+    out = []
     for item in conn.execute(
-        "SELECT oi.drink_id, oi.quantity, d.stock FROM order_items oi"
-        " JOIN drinks d ON d.id = oi.drink_id WHERE oi.order_id = ?", (order_id,)
+        "SELECT oi.drink_id, oi.name, oi.quantity, d.stock FROM order_items oi"
+        " JOIN drinks d ON d.id = oi.drink_id WHERE oi.order_id = ? ORDER BY oi.id", (order_id,)
     ).fetchall():
         if item["stock"] < item["quantity"]:
             log_event(conn, "stock_short", order_id,
@@ -178,23 +183,33 @@ def _deduct_stock(conn: sqlite3.Connection, order_id: int, now: datetime) -> Non
             "UPDATE drinks SET stock = MAX(stock - ?, 0) WHERE id = ?",
             (item["quantity"], item["drink_id"]),
         )
+        out.append({"name": item["name"], "quantity": item["quantity"], "left": item["stock"] - item["quantity"]})
+    return out
 
 
-def _unlock(conn: sqlite3.Connection, lock, reason: str, order_id: int, now: datetime) -> None:
-    """ปลดล็อกหลัง commit แล้ว: ถ้าฮาร์ดแวร์พัง บิลยังถูกต้อง แค่บันทึกให้เจ้าของร้านเห็น"""
+def _hand_over(conn: sqlite3.Connection, lock, telegram, reason: str, order_id: int, out: list[dict],
+               now: datetime) -> None:
+    """ปลดล็อกหลัง commit แล้ว และบอกเจ้าของร้านว่าน้ำอะไรออกไป (out จาก _deduct_stock)
+
+    ถ้าฮาร์ดแวร์พัง บิลยังถูกต้อง แค่บันทึกและแจ้งให้เจ้าของร้านเห็น
+    """
     try:
         lock.unlock(reason, order_id)
+        door_ok = True
     except Exception as err:
+        door_ok = False
         log.exception("unlock failed for order %s", order_id)
         log_event(conn, "unlock_failed", order_id, f"{reason}: {err}", at=now)
+    owners.notify_items_out(conn, now, telegram, get_order(conn, now, order_id), out, door_ok)
 
 
 # ---------- ยืนยันเงินเข้า ----------
 
-def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock, source: str) -> dict:
+def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock, source: str,
+                    telegram=None) -> dict:
     """ทุกช่องทางที่บอกว่า "เงินเข้าแล้ว" ต้องมาที่นี่
 
-    ทันเวลา → paid + ตัดสต็อก + ปลดล็อก, หมดเวลาแล้ว → paid_late (ไม่เปิดประตู)
+    ทันเวลา → paid + ตัดสต็อก + ปลดล็อก + แจ้งเจ้าของร้าน, หมดเวลาแล้ว → paid_late (ไม่เปิดประตู ไม่แจ้ง)
     สถานะอื่น (จ่ายแล้ว / ยกเลิก) → 409 ประตูจึงไม่มีทางเปิดซ้ำ
     """
     with transaction(conn):
@@ -203,7 +218,7 @@ def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock
         if row["status"] == "pending":
             new_status = "paid"
             conn.execute("UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ?", (to_db(now), order_id))
-            _deduct_stock(conn, order_id, now)
+            out = _deduct_stock(conn, order_id, now)
         elif row["status"] == "expired":
             new_status = "paid_late"
             conn.execute("UPDATE orders SET status = 'paid_late', paid_at = ? WHERE id = ?",
@@ -213,13 +228,14 @@ def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock
         log_event(conn, "payment_confirmed", order_id, f"source={source} status={new_status}", at=now)
 
     if new_status == "paid":
-        _unlock(conn, lock, "paid", order_id, now)
+        _hand_over(conn, lock, telegram, "paid", order_id, out, now)
     return get_order(conn, now, order_id)
 
 
 # ---------- จัดการบิลจ่ายช้า ----------
 
-def resolve_order(conn: sqlite3.Connection, now: datetime, order_id: int, action, note, lock) -> dict:
+def resolve_order(conn: sqlite3.Connection, now: datetime, order_id: int, action, note, lock,
+                  telegram=None) -> dict:
     if action not in ACTIONS:
         raise ApiError(400, "action must be refund or gave_drinks")
     if note is None:
@@ -237,9 +253,9 @@ def resolve_order(conn: sqlite3.Connection, now: datetime, order_id: int, action
             (action, note, to_db(now), order_id),
         )
         if action == "gave_drinks":
-            _deduct_stock(conn, order_id, now)
+            out = _deduct_stock(conn, order_id, now)
         log_event(conn, "late_resolved", order_id, f"action={action}", at=now)
 
     if action == "gave_drinks":
-        _unlock(conn, lock, "gave_drinks", order_id, now)
+        _hand_over(conn, lock, telegram, "gave_drinks", order_id, out, now)
     return get_order(conn, now, order_id)
