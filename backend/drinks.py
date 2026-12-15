@@ -6,6 +6,7 @@ import sqlite3
 
 from .db import transaction
 from .errors import ApiError
+from .events import log_event
 
 
 def _row_to_drink(row: sqlite3.Row) -> dict:
@@ -101,3 +102,43 @@ def reorder(conn: sqlite3.Connection, ids) -> None:
     with transaction(conn):
         conn.executemany("UPDATE drinks SET sort_order = ? WHERE id = ?",
                          [(pos, i) for pos, i in enumerate(ids, start=1)])
+
+
+MAX_STOCK_CHANGES = 200
+STOCK_DELTA = (-999, 999)
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def adjust_stock(conn: sqlite3.Connection, changes, by: str) -> list[dict]:
+    """บวกส่วนต่างเข้ากับสต็อกปัจจุบัน หลายรายการในครั้งเดียว (สำเร็จทั้งหมดหรือไม่บันทึกเลย)
+
+    ส่งส่วนต่างแทนตัวเลขสุดท้าย เพื่อไม่ให้ทับยอดที่ลูกค้าซื้อระหว่างเจ้าของร้านกำลังแก้
+    changes = [{"id": 3, "delta": 5}, ...] → คืนน้ำที่แก้แล้วตามลำดับเดิม
+    """
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_STOCK_CHANGES:
+        raise ApiError(400, f"changes must be a list of 1-{MAX_STOCK_CHANGES} items")
+    lo, hi = STOCK_DELTA
+    for c in changes:
+        if (not isinstance(c, dict) or set(c) != {"id", "delta"} or not _is_int(c["id"])
+                or not _is_int(c["delta"]) or not lo <= c["delta"] <= hi):
+            raise ApiError(400, f"each change must be {{id, delta}} with delta {lo}..{hi}")
+    ids = [c["id"] for c in changes]
+    if len(ids) != len(set(ids)):
+        raise ApiError(400, "each drink may appear once")
+
+    smin, smax = INT_RANGES["stock"]
+    with transaction(conn):
+        for c in changes:
+            row = conn.execute("SELECT name, stock FROM drinks WHERE id = ?", (c["id"],)).fetchone()
+            if row is None:
+                raise ApiError(404, f"drink {c['id']} not found")
+            if c["delta"] == 0:
+                continue
+            new = min(max(row["stock"] + c["delta"], smin), smax)
+            conn.execute("UPDATE drinks SET stock = ? WHERE id = ?", (new, c["id"]))
+            log_event(conn, "stock_adjusted", None,
+                      f"drink={c['id']} {row['name']}: {row['stock']} → {new} ({c['delta']:+d}) by={by}")
+    return [get_drink(conn, i) for i in ids]

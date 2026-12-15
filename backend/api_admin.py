@@ -91,6 +91,13 @@ def reorder_drinks():
     return "", 204
 
 
+@bp.put("/drinks/stock")
+def adjust_stock():
+    """ปรับสต็อกหลายรายการครั้งเดียว (ปุ่ม "ยืนยันจำนวน") — ส่งส่วนต่าง ไม่ใช่ตัวเลขสุดท้าย"""
+    user = auth.current_admin()["username"]
+    return jsonify(drinks.adjust_stock(get_db(), json_body().get("changes"), by=user))
+
+
 @bp.put("/drinks/<int:drink_id>")
 def update_drink(drink_id):
     return jsonify(drinks.update_drink(get_db(), drink_id, json_body()))

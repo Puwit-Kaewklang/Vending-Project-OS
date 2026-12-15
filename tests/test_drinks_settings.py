@@ -116,3 +116,65 @@ def test_admin_settings_masks_promptpay(conn):
     s = settings_store.admin_settings(conn, "0812345678")
     assert s["promptpay_masked"] == "xxx-xxx-5678"
     assert s["low_stock_threshold"] == 3
+
+
+# ---------- ปรับสต็อกหลายรายการ (ส่วนต่าง) ----------
+
+def stock(conn, i):
+    return drinks.get_drink(conn, i)["stock"]
+
+
+def test_adjust_stock_applies_deltas(conn):
+    before1, before2 = stock(conn, 1), stock(conn, 2)
+    out = drinks.adjust_stock(conn, [{"id": 1, "delta": 5}, {"id": 2, "delta": -1}], by="owner")
+    assert [d["id"] for d in out] == [1, 2]
+    assert stock(conn, 1) == before1 + 5 and stock(conn, 2) == before2 - 1
+
+
+def test_adjust_stock_keeps_concurrent_sale(conn):
+    drinks.update_drink(conn, 1, {"stock": 10})
+    # เจ้าของร้านเห็น 10 กด + เป็น 15 ระหว่างนั้นขายไป 2
+    conn.execute("UPDATE drinks SET stock = stock - 2 WHERE id = 1")
+    out = drinks.adjust_stock(conn, [{"id": 1, "delta": 5}], by="owner")
+    assert out[0]["stock"] == 13
+
+
+def test_adjust_stock_clamps(conn):
+    drinks.update_drink(conn, 1, {"stock": 2})
+    drinks.update_drink(conn, 2, {"stock": 998})
+    out = drinks.adjust_stock(conn, [{"id": 1, "delta": -5}, {"id": 2, "delta": 5}], by="owner")
+    assert [d["stock"] for d in out] == [0, 999]
+
+
+def test_adjust_stock_is_all_or_nothing(conn):
+    before = stock(conn, 1)
+    with pytest.raises(ApiError) as e:
+        drinks.adjust_stock(conn, [{"id": 1, "delta": 5}, {"id": 999, "delta": 1}], by="owner")
+    assert e.value.status == 404
+    assert stock(conn, 1) == before
+
+
+@pytest.mark.parametrize("changes", [
+    None, [], "x", [{"id": 1}], [{"delta": 1}], [{"id": 1, "delta": "5"}], [{"id": 1, "delta": True}],
+    [{"id": True, "delta": 1}], [{"id": 1, "delta": 1000}], [{"id": 1, "delta": -1000}],
+    [{"id": 1, "delta": 1}, {"id": 1, "delta": 2}], [{"id": 1, "delta": 1, "x": 0}], [5],
+    [{"id": i, "delta": 1} for i in range(1, 202)],
+])
+def test_adjust_stock_rejects_bad_input(conn, changes):
+    with pytest.raises(ApiError) as e:
+        drinks.adjust_stock(conn, changes, by="owner")
+    assert e.value.status == 400
+
+
+def test_adjust_stock_logs_event(conn):
+    drinks.update_drink(conn, 1, {"stock": 10})
+    drinks.adjust_stock(conn, [{"id": 1, "delta": 3}], by="owner")
+    row = conn.execute("SELECT kind, detail FROM events ORDER BY id DESC LIMIT 1").fetchone()
+    assert row["kind"] == "stock_adjusted"
+    assert "10 → 13" in row["detail"] and "+3" in row["detail"] and "by=owner" in row["detail"]
+
+
+def test_adjust_stock_zero_delta_skips_event(conn):
+    n = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+    drinks.adjust_stock(conn, [{"id": 1, "delta": 0}], by="owner")
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == n

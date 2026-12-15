@@ -183,3 +183,18 @@ def test_full_flow(client, door, conn):
     assert client.get(f"/api/orders/{oid}").get_json()["status"] == "paid"
     assert conn.execute("SELECT stock FROM drinks WHERE id = 3").fetchone()[0] == 8
     assert door.is_unlocked
+
+
+def test_admin_adjust_stock(client):
+    before = client.get("/api/admin/drinks").get_json()
+    s = {d["id"]: d["stock"] for d in before}
+    res = client.put("/api/admin/drinks/stock", json={"changes": [{"id": 1, "delta": 2}, {"id": 3, "delta": -1}]})
+    assert res.status_code == 200
+    out = {d["id"]: d["stock"] for d in res.get_json()}
+    assert out == {1: s[1] + 2, 3: s[3] - 1}
+    assert client.put("/api/admin/drinks/stock", json={"changes": []}).status_code == 400
+
+
+def test_stock_api_requires_login(anon):
+    res = anon.put("/api/admin/drinks/stock", json={"changes": [{"id": 1, "delta": 2}]})
+    assert res.status_code == 401
