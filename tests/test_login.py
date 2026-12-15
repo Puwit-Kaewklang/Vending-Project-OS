@@ -100,3 +100,36 @@ def test_login_page_public(anon):
 @pytest.mark.parametrize("path", ["/admin/admin.css", "/admin/common.js", "/admin/login.js"])
 def test_admin_assets_public(anon, path):
     assert anon.get(path).status_code == 200
+
+
+@pytest.mark.parametrize("path", [
+    "/./admin/orders.html", "/ADMIN/orders.html", "/admin/orders.HTML", "/admin/orders.html/",
+    "/admin/orders.html.", "/admin/orders.html%20", "/admin/../admin/settings.html",
+])
+def test_admin_page_gate_cannot_be_bypassed(anon, path):
+    assert anon.get(path).status_code != 200
+
+
+def test_unknown_user_still_runs_hash(conn, monkeypatch):
+    calls = []
+    real = auth.check_password_hash
+    monkeypatch.setattr(auth, "check_password_hash", lambda h, p: calls.append(h) or real(h, p))
+    assert auth.check_password(conn, "ghost", "password123") is None
+    assert len(calls) == 1  # เวลาตอบเท่ากับชื่อที่มีอยู่จริง
+
+
+def test_concurrent_login_busy_returns_429(app, anon):
+    gate = app.extensions["login_gate"]
+    assert gate.acquire(blocking=False)
+    try:
+        assert login(anon).status_code == 429
+    finally:
+        gate.release()
+    assert login(anon).status_code == 200
+
+
+def test_session_tag_is_not_part_of_hash(conn):
+    auth.set_password(conn, "owner", "password123")
+    stored = conn.execute("SELECT password_hash FROM admins").fetchone()[0]
+    tag = auth.check_password(conn, "owner", "password123")["pw_tag"]
+    assert tag not in stored

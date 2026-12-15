@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import secrets
@@ -24,7 +25,19 @@ TAG_LEN = 16
 
 
 def _tag(password_hash: str) -> str:
-    return password_hash[-TAG_LEN:]
+    """ค่าที่เก็บใน cookie: hash ของ hash (cookie อ่านได้ ห้ามมีส่วนของ hash รหัสผ่านจริง)"""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:TAG_LEN]
+
+
+_dummy_hash: str | None = None
+
+
+def _dummy() -> str:
+    """hash หลอกสำหรับชื่อที่ไม่มีอยู่ ให้เวลาตอบเท่ากัน (เดาไม่ได้ว่าชื่อไหนมีจริง)"""
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = generate_password_hash(secrets.token_hex(16))
+    return _dummy_hash
 
 
 def set_password(conn: sqlite3.Connection, username: str, password: str) -> None:
@@ -49,7 +62,10 @@ def check_password(conn: sqlite3.Connection, username, password) -> dict | None:
     if not isinstance(username, str) or not isinstance(password, str):
         return None
     row = conn.execute("SELECT * FROM admins WHERE username = ?", (username,)).fetchone()
-    if row is None or not check_password_hash(row["password_hash"], password):
+    if row is None:
+        check_password_hash(_dummy(), password)
+        return None
+    if not check_password_hash(row["password_hash"], password):
         return None
     return _user(row)
 

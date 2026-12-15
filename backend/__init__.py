@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import posixpath
+import threading
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -37,6 +39,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_NAME"] = "chillsip_admin"
     app.extensions["login_throttle"] = auth.LoginThrottle()
+    app.extensions["login_gate"] = threading.BoundedSemaphore(1)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -56,6 +59,24 @@ def create_app(config: dict | None = None) -> Flask:
     register_error_handlers(app)
     _register_static(app)
     return app
+
+
+ADMIN_PUBLIC_FILES = ("admin/login.html",)
+ADMIN_PUBLIC_SUFFIXES = (".css", ".js")
+
+
+def _needs_login(path: str) -> bool:
+    """ทุกอย่างใต้ admin/ ต้องล็อกอิน ยกเว้นหน้า login, css และ js
+
+    ปรับ path ให้เป็นรูปเดียวก่อนเทียบ (ตัวพิมพ์เล็ก, ตัด ./ ../ และจุด/ช่องว่าง/ทับท้าย)
+    เพราะ Windows เปิดไฟล์ได้แม้ชื่อต่างตัวพิมพ์หรือมีจุดต่อท้าย
+    """
+    norm = posixpath.normpath("/" + path).lstrip("/").lower().rstrip(". /")
+    if norm != "admin" and not norm.startswith("admin/"):
+        return False
+    if norm in ADMIN_PUBLIC_FILES and path == norm:
+        return False
+    return not (norm.endswith(ADMIN_PUBLIC_SUFFIXES) and path == norm)
 
 
 DEMO_PROMPTPAY_ID = "0812345678"
@@ -111,8 +132,6 @@ def _register_static(app: Flask) -> None:
         if path.startswith("api/"):
             from werkzeug.exceptions import NotFound
             raise NotFound()
-        # หน้าหลังบ้านต้องล็อกอิน (css / js / ฟอนต์ไม่ต้อง)
-        if (path.startswith("admin/") and path.endswith(".html")
-                and path != "admin/login.html" and auth.current_admin() is None):
+        if _needs_login(path) and auth.current_admin() is None:
             return login_redirect()
         return send_from_directory(frontend, path)

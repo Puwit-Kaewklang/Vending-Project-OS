@@ -45,9 +45,16 @@ def login():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise ApiError(400, "body must be a JSON object")
-    user = auth.check_password(get_db(), data.get("username"), data.get("password"))
+    # ตรวจรหัสทีละคำขอ: scrypt ใช้ RAM/CPU มากบน Pi 3 ถ้ายิงพร้อมกันหลายอันจะแย่ง thread ของหน้าตู้
+    gate = current_app.extensions["login_gate"]
+    if not gate.acquire(blocking=False):
+        raise ApiError(429, "another login is in progress, try again")
+    try:
+        throttle.fail(ip, t)  # นับก่อนตรวจ สำเร็จแล้วค่อยล้าง
+        user = auth.check_password(get_db(), data.get("username"), data.get("password"))
+    finally:
+        gate.release()
     if user is None:
-        throttle.fail(ip, t)
         raise ApiError(401, "wrong username or password")
     throttle.reset(ip)
     auth.start_session(user)
