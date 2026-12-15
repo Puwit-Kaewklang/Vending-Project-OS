@@ -1,6 +1,6 @@
 import pytest
 
-from backend import auth
+from backend.core import auth
 from backend.db import get_db
 
 

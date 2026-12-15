@@ -43,7 +43,7 @@ def app(tmp_path, clock):
 @pytest.fixture
 def anon(app):
     """ผู้ใช้ที่ยังไม่ล็อกอิน (มีบัญชี owner / password123 อยู่ในระบบแล้ว)"""
-    from backend import auth
+    from backend.core import auth
     from backend.db import get_db
 
     with app.app_context():

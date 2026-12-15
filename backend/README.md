@@ -5,18 +5,31 @@ Flask + SQLite เสิร์ฟหน้าเว็บใน `frontend/` แ�
 
 ## โครงสร้าง
 
-| ไฟล์ | หน้าที่ |
-|---|---|
-| `__init__.py` | `create_app()` สร้างแอป เสิร์ฟหน้าเว็บ ลงทะเบียน API |
-| `__main__.py` | `python -m backend` รัน server ด้วย waitress |
-| `config.py` | ค่าตั้งจาก environment variable |
-| `db.py`, `schema.sql` | SQLite: ตาราง, น้ำตั้งต้นจาก `frontend/drinks.json`, transaction |
-| `orders.py` | กติกาบิล: สร้าง, หมดเวลา, ยกเลิก, **ยืนยันเงินเข้า**, จัดการบิลจ่ายช้า |
-| `drinks.py`, `settings_store.py` | จัดการน้ำและค่าตั้งร้าน + ตรวจข้อมูล |
-| `promptpay.py` | สร้าง QR PromptPay บน Pi เอง |
-| `lock.py` | คุม relay + เซนเซอร์ประตู (`gpio`) หรือจำลอง (`mock`) |
-| `events.py` | event log ในฐานข้อมูล (ตาราง `events`) |
-| `api_kiosk.py`, `api_admin.py` | endpoint ของหน้าตู้และหลังบ้าน |
+```
+backend/
+├── __init__.py        create_app() สร้างแอป เสิร์ฟหน้าเว็บ ลงทะเบียน API
+├── __main__.py        python -m backend รัน server ด้วย waitress / create-admin
+├── config.py          ค่าตั้งจาก environment variable (CHILLSIP_*)
+├── errors.py          ApiError → ตอบเป็น JSON
+├── timeutil.py        เวลา UTC ในฐานข้อมูล ↔ +07:00 ใน API
+├── api/               endpoint (Flask blueprint)
+│   ├── kiosk.py       หน้าตู้ /api/*
+│   └── admin.py       หลังบ้าน /api/admin/* (ต้องล็อกอิน)
+├── core/              กติกาของร้าน ไม่ขึ้นกับ HTTP
+│   ├── orders.py      บิล: สร้าง, หมดเวลา, ยกเลิก, ยืนยันเงินเข้า, จ่ายช้า
+│   ├── drinks.py      น้ำและสต็อก
+│   ├── images.py      รูปน้ำ (เก็บเป็นไฟล์)
+│   ├── settings_store.py  ค่าตั้งร้าน
+│   ├── auth.py        บัญชีหลังบ้าน, session, กันเดารหัส
+│   ├── events.py      event log (ตาราง events)
+│   └── promptpay.py   สร้าง QR PromptPay เอง
+├── db/                SQLite: connection, transaction, น้ำตั้งต้นจาก frontend/drinks.json
+│   └── schema.sql
+└── hardware/
+    └── lock.py        relay + เซนเซอร์ประตู (gpio) หรือจำลอง (mock)
+```
+
+ทิศทางการ import: `api/` → `core/` → `db/` และ `errors.py` / `timeutil.py` · `hardware/` ไม่ import ส่วนอื่น
 
 ## รันบนโน้ตบุ๊ก (ไม่มี GPIO)
 

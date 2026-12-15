@@ -1,6 +1,6 @@
 # Handoff — ส่งต่องานระหว่าง session
 
-อัปเดตล่าสุด: 2026-12-15 · branch `backend`
+อัปเดตล่าสุด: 2026-12-15 · branch `pi-docs-backend-layout`
 
 ไฟล์นี้บอกว่างานอยู่ตรงไหน ตัดสินอะไรไปแล้ว และอะไรยังค้าง จบ session ให้อัปเดตไฟล์นี้ด้วย
 วิธีรันและกติกาของโค้ดอยู่ใน [CLAUDE.md](CLAUDE.md)
@@ -8,10 +8,10 @@
 ## สถานะตอนนี้
 
 - เดโมได้ครบ end-to-end: เลือกน้ำ → QR PromptPay → เจ้าของร้านกดยืนยันการชำระ → ประตูปลดล็อก → ล็อกกลับเอง
-- **อยู่ใน `main` แล้ว** (PR #2 merge แล้ว): backend ทั้งหมด, ระบบล็อกอินหลังบ้าน, ปุ่มปลดล็อกประตูจากหลังบ้าน, ยืนยันสต็อกหลายรายการครั้งเดียว
-- **อยู่ใน branch `backend` แต่ยังไม่เข้า `main`:** รูปน้ำ (อัปโหลดจากหน้าต่างเพิ่ม/แก้ไขน้ำ), `CLAUDE.md`, ไฟล์นี้ → ต้องเปิด PR ใหม่
-- test: 223 ข้อ ผ่านทั้งหมด
-- **ยังไม่เคยทดสอบบน Raspberry Pi และ relay / reed switch จริง** ทดสอบแค่โหมดจำลอง (`CHILLSIP_LOCK=mock`) บน Windows
+- **อยู่ใน `main` แล้ว** (ถึง PR #8): backend ทั้งหมด, ล็อกอินหลังบ้าน, ปุ่มปลดล็อกประตู, รูปน้ำ, `CHILLSIP_RELAY_ACTIVE_LOW`, ไฟล์ service สำหรับ Pi
+- **branch `pi-docs-backend-layout` ยังไม่เข้า `main`:** คู่มือติดตั้ง Pi ใหม่ + จัด `backend/` เป็น `api/ core/ db/ hardware/` → ต้องเปิด PR
+- test: 226 ข้อ ผ่านทั้งหมด
+- **รันบน Pi จริงแล้ว** (user `g2`, `/opt/vending-project/Vending-Project-OS`, systemd) ปุ่มปลดล็อกสั่ง LED ที่ GPIO 17 ได้ · ยังไม่ได้ต่อ relay และ reed switch จริง
 
 ## สิ่งที่ตัดสินแล้ว (อย่าเปลี่ยนโดยไม่ถามผู้ใช้)
 
@@ -24,6 +24,7 @@
 | ปรับสต็อก | กด −/+ แล้วกด "ยืนยันจำนวน" ส่งเป็น**ส่วนต่าง**ครั้งเดียว | ยอดที่ลูกค้าซื้อระหว่างแก้ไม่หาย |
 | รูปน้ำ | เบราว์เซอร์ย่อเป็น JPEG ≤ 800px · server เก็บเป็นไฟล์ใน `images/` | `/api/drinks` เบา เบราว์เซอร์ cache รูปได้ |
 | ประตูล็อกกลับ | เมื่อประตูถูกเปิดแล้วปิด หรือครบ `CHILLSIP_RELOCK_SECONDS` (60) | |
+| ขา relay บน Pi | `CHILLSIP_RELAY_ACTIVE_LOW=1`: ล็อกอยู่ = HIGH (LED ติด), ปลดล็อก = LOW | ผู้ใช้ต้องการแบบนี้ และตรงกับบอร์ด relay แบบ low-level trigger |
 | Event log | ตาราง `events` เก็บทุกเหตุการณ์สำคัญ | ตรวจย้อนหลังได้ ตาม Architecture.md §8 |
 
 ## เรื่องที่ยังค้าง (ไม่เร่งด่วน)
@@ -38,14 +39,14 @@
 
 ## ขั้นต่อไปที่น่าจะทำ
 
-1. เปิด PR ของ branch `backend` (รูปน้ำ + เอกสาร) เข้า `main`
-2. ติดตั้งบน Pi ตาม [backend/README.md](backend/README.md): ตั้ง `/etc/chillsip.env` (`CHILLSIP_PROMPTPAY_ID`, `CHILLSIP_LOCK=gpio`), `create-admin`, เปิด systemd service
-3. ทดสอบ relay (GPIO 17) และ reed switch (GPIO 27) ของจริง
+1. เปิด PR ของ branch `pi-docs-backend-layout` เข้า `main`
+2. ต่อ relay จริงที่ GPIO 17 แทน LED และ reed switch ที่ GPIO 27 แล้วทดสอบเปิด-ปิดประตู
 
 ## เรื่องที่เคยพลาด
 
 - **ล็อกอินไม่ได้ แต่รหัสถูก:** เปิดหน้าเว็บจาก Live Server (`127.0.0.1:5500`) แทน server ของ ChillSip ต้องเปิด `http://localhost:8000/admin/`
 - **server เก่ายังรันค้างอยู่:** หลังแก้โค้ดต้องหยุด `python -m backend` แล้วรันใหม่ (ไม่มี auto-reload)
+- **ติดตั้งบน Pi:** user / path ในไฟล์ service ไม่ตรงเครื่อง (`217/USER`, `203/EXEC`) และ port 8000 ชนกับ server ที่รันค้างไว้เอง ดูตารางแก้ปัญหาใน [backend/README.md](backend/README.md)
 - **ทดสอบในเบราว์เซอร์:** ใช้ฐานข้อมูลแยกใน scratch และ port อื่น อย่าเขียนลง `chillsip.db` ของผู้ใช้
 
 ## เอกสารที่เกี่ยวข้อง

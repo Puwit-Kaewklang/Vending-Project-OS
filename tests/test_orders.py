@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from backend import orders
+from backend.core import orders
 from backend.errors import ApiError
 
 

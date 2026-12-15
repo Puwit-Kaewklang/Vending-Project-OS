@@ -1,6 +1,6 @@
 import pytest
 
-from backend import drinks, settings_store
+from backend.core import drinks, settings_store
 from backend.errors import ApiError
 
 PNG = "data:image/png;base64,iVBORw0KGgo="

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 
-from .timeutil import to_db, utcnow
+from ..timeutil import to_db, utcnow
 
 log = logging.getLogger("chillsip")
 

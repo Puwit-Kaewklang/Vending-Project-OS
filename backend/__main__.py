@@ -4,12 +4,15 @@
     python -m backend create-admin <ชื่อ>    สร้างบัญชี / เปลี่ยนรหัสผ่าน
 """
 
+from __future__ import annotations
+
 import argparse
 import getpass
 import logging
 import sys
 
-from . import auth, db
+from . import db
+from .core import auth
 from .config import load_config
 
 

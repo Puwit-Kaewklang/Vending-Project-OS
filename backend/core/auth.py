@@ -17,7 +17,7 @@ from pathlib import Path
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .timeutil import to_db, utcnow
+from ..timeutil import to_db, utcnow
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{3,32}$")
 PASSWORD_MIN = 8
@@ -134,7 +134,7 @@ def current_admin() -> dict | None:
     """แอดมินที่ล็อกอินอยู่ใน request นี้ (ตรวจกับฐานข้อมูลทุกครั้ง)"""
     from flask import g, session
 
-    from .db import get_db
+    from ..db import get_db
 
     if "admin" not in g:
         admin_id, tag = session.get("admin_id"), session.get("pw_tag")

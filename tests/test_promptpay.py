@@ -1,4 +1,4 @@
-from backend.promptpay import build_payload, crc16, mask_id, qr_png
+from backend.core.promptpay import build_payload, crc16, mask_id, qr_png
 
 
 def test_crc16_check_value():

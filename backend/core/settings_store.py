@@ -9,8 +9,8 @@ import json
 import re
 import sqlite3
 
-from .db import DEFAULT_SETTINGS, transaction
-from .errors import ApiError
+from ..db import DEFAULT_SETTINGS, transaction
+from ..errors import ApiError
 from .promptpay import mask_id
 
 INT_RANGES = {"payment_timeout_min": (1, 15), "max_items": (1, 20), "low_stock_threshold": (1, 20)}

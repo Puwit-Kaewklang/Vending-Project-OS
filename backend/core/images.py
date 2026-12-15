@@ -12,7 +12,7 @@ import re
 import secrets
 from pathlib import Path
 
-from .errors import ApiError
+from ..errors import ApiError
 
 PREFIX = "data:image/jpeg;base64,"
 MAX_BYTES = 1024 * 1024  # หลังถอด base64 (หน้าเว็บย่อเหลือ ~50–100 KB อยู่แล้ว)
