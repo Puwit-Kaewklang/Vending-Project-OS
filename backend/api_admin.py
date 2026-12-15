@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+
 from flask import Blueprint, current_app, jsonify, request, session
 
 from . import auth, drinks, orders, settings_store
 from .api_kiosk import json_body, now
 from .db import get_db
 from .errors import ApiError
+from .events import log_event
+
+log = logging.getLogger("chillsip")
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -121,3 +126,20 @@ def save_settings():
     conn = get_db()
     settings_store.save_settings(conn, json_body())
     return jsonify(settings_store.admin_settings(conn, current_app.config["PROMPTPAY_ID"]))
+
+
+# ---------- ประตู ----------
+
+@bp.post("/door/unlock")
+def unlock_door():
+    """เจ้าของร้านปลดล็อกเอง (เติมน้ำ / ประตูไม่เปิดให้ลูกค้าที่จ่ายแล้ว)
+    ล็อกกลับเองเมื่อประตูเปิดแล้วปิด หรือครบ CHILLSIP_RELOCK_SECONDS"""
+    conn, user = get_db(), auth.current_admin()["username"]
+    try:
+        door().unlock("manual", None)
+    except Exception as err:
+        log.exception("manual unlock failed")
+        log_event(conn, "unlock_failed", None, f"manual by={user}: {err}", at=now())
+        raise ApiError(503, "could not unlock the door")
+    log_event(conn, "manual_unlock", None, f"by={user}", at=now())
+    return jsonify(unlocked=True)
