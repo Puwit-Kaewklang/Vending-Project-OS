@@ -103,6 +103,25 @@
     <form method="dialog" class="modal-body" id="drinkForm" novalidate>
       <h2 class="modal-title" id="dialogTitle">เพิ่มน้ำ</h2>
 
+      <div class="field">
+        <span class="field-label">รูปน้ำ</span>
+        <div class="qr-upload">
+          <div class="qr-preview drink-preview">
+            <span class="qr-empty" id="imgEmpty">ไม่มีรูป</span>
+            <img id="imgPreview" alt="" hidden>
+          </div>
+          <div class="qr-actions">
+            <label class="outline-pill file-pill">
+              <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp">
+              <span id="imgPick">เลือกรูป</span>
+            </label>
+            <button type="button" class="text-button qr-remove" id="imgRemove" hidden>ลบรูป</button>
+            <span class="field-help">JPG / PNG / WebP ไม่เกิน 10 MB</span>
+          </div>
+        </div>
+        <span class="field-error" id="imgError"></span>
+      </div>
+
       <label class="field">
         <span class="field-label">ชื่อน้ำ</span>
         <input type="text" name="name" maxlength="40" autocomplete="off">

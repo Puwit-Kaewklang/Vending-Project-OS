@@ -52,6 +52,7 @@ python -m venv .venv
 | `CHILLSIP_RELOCK_SECONDS` | `60` | ล็อกกลับเองหลังปลดล็อกกี่วินาที |
 | `CHILLSIP_PAYMENT_SECRET` | ว่าง | รหัสลับของ `POST /api/orders/<id>/paid` ว่าง = ปิดช่องทางนี้ |
 | `CHILLSIP_DB` | `chillsip.db` | ไฟล์ฐานข้อมูล |
+| `CHILLSIP_IMAGES_DIR` | `images/` ข้างไฟล์ฐานข้อมูล | โฟลเดอร์เก็บรูปน้ำที่อัปโหลดจากหลังบ้าน |
 | `CHILLSIP_SECRET_KEY` | สร้างไฟล์ `<DB>.secret` เอง | กุญแจลงลายเซ็น cookie ของหลังบ้าน |
 | `CHILLSIP_HOST` / `CHILLSIP_PORT` | `0.0.0.0` / `8000` | ที่อยู่ server |
 

@@ -21,6 +21,10 @@ def door():
     return current_app.extensions["lock"]
 
 
+def images_dir() -> str:
+    return current_app.config["IMAGES_DIR"]
+
+
 # ---------- เข้าสู่ระบบ ----------
 
 PUBLIC_ENDPOINTS = {"admin.login"}
@@ -81,7 +85,7 @@ def list_drinks():
 
 @bp.post("/drinks")
 def create_drink():
-    return jsonify(drinks.create_drink(get_db(), json_body())), 201
+    return jsonify(drinks.create_drink(get_db(), json_body(), images_dir())), 201
 
 
 # ต้องลงทะเบียนก่อน /drinks/<int:id> (ถึง int converter จะไม่จับ "order" อยู่แล้วก็ตาม)
@@ -100,7 +104,7 @@ def adjust_stock():
 
 @bp.put("/drinks/<int:drink_id>")
 def update_drink(drink_id):
-    return jsonify(drinks.update_drink(get_db(), drink_id, json_body()))
+    return jsonify(drinks.update_drink(get_db(), drink_id, json_body(), images_dir()))
 
 
 # ---------- บิล (A4) ----------

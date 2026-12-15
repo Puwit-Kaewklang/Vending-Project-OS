@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from . import images
 from .db import transaction
 from .errors import ApiError
 from .events import log_event
@@ -69,10 +70,23 @@ def _clean(patch: dict) -> dict:
     return out
 
 
-def create_drink(conn: sqlite3.Connection, data) -> dict:
+def _split_image(patch):
+    """แยกฟิลด์ image ออก: (patch ที่เหลือ, มี image ไหม, bytes หรือ None = ลบรูป)"""
+    if not isinstance(patch, dict) or "image" not in patch:
+        return patch, False, None
+    patch = dict(patch)
+    value = patch.pop("image")
+    return patch, True, (None if value is None else images.decode(value))
+
+
+def create_drink(conn: sqlite3.Connection, data, images_dir: str = "") -> dict:
     fields = ("name", "size_ml", "price", "stock")
+    data, has_image, image = _split_image(data)
     if not isinstance(data, dict) or any(f not in data for f in fields):
         raise ApiError(400, "name, size_ml, price and stock are required")
+    unknown = set(data) - set(fields)
+    if unknown:
+        raise ApiError(400, f"unknown fields: {', '.join(sorted(unknown))}")
     clean = _clean({f: data[f] for f in fields})
     next_order = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM drinks").fetchone()[0]
     cur = conn.execute(
@@ -80,16 +94,30 @@ def create_drink(conn: sqlite3.Connection, data) -> dict:
         " VALUES (?, ?, ?, ?, '', 1, ?)",
         (clean["name"], clean["size_ml"], clean["price"], clean["stock"], next_order),
     )
+    if image is not None:
+        url = images.save(images_dir, cur.lastrowid, image)
+        conn.execute("UPDATE drinks SET image_url = ? WHERE id = ?", (url, cur.lastrowid))
     return get_drink(conn, cur.lastrowid)
 
 
-def update_drink(conn: sqlite3.Connection, drink_id: int, patch) -> dict:
+def update_drink(conn: sqlite3.Connection, drink_id: int, patch, images_dir: str = "") -> dict:
+    """patch แก้ได้เฉพาะฟิลด์ที่ส่งมา; image: data URL = รูปใหม่, null = ลบรูป, ไม่ส่ง = ไม่เปลี่ยน"""
+    patch, has_image, image = _split_image(patch)
     clean = _clean(patch)
-    if not clean:
+    if not clean and not has_image:
         raise ApiError(400, "nothing to update")
-    get_drink(conn, drink_id)  # 404 ถ้าไม่มี
+    old_url = get_drink(conn, drink_id)["image_url"]  # 404 ถ้าไม่มี
+    if has_image:
+        clean["image_url"] = images.save(images_dir, drink_id, image) if image is not None else ""
     sets = ", ".join(f"{k} = ?" for k in clean)
-    conn.execute(f"UPDATE drinks SET {sets} WHERE id = ?", (*clean.values(), drink_id))
+    try:
+        conn.execute(f"UPDATE drinks SET {sets} WHERE id = ?", (*clean.values(), drink_id))
+    except Exception:
+        if has_image:
+            images.delete(images_dir, clean["image_url"])
+        raise
+    if has_image:
+        images.delete(images_dir, old_url)  # ลบไฟล์เก่าหลังบันทึกสำเร็จ
     return get_drink(conn, drink_id)
 
 

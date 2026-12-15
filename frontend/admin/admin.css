@@ -735,3 +735,8 @@ tr.is-changed .stock-input { border-color: var(--royal); }
 .stock-confirm { height: 44px; padding: 0 1.6em; border-radius: 999px; }
 .stock-bar button:disabled { opacity: 0.5; }
 body.has-stock-bar .toast { bottom: 96px; }
+
+/* ---------- รูปน้ำในหน้าต่างเพิ่ม/แก้ไข (สัดส่วน 4:3 เท่าการ์ดหน้าตู้) ---------- */
+.drink-preview { width: 160px; height: 120px; }
+.drink-preview img { object-fit: cover; }
+#imgError:empty { display: none; }
