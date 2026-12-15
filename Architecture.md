@@ -16,7 +16,7 @@ This document describes how ChillSip is built: the tech stack, the main componen
 | **Display** | **Chromium (kiosk mode)** on a monitor + mouse | Full-screen browser on the Pi; customers cannot leave the page |
 | **Service manager** | **systemd** | Starts the server on boot and restarts it if it crashes |
 | **Logging** | Python **`logging`** + **journald**, and SQLite event logs | System logs for developers, event history for the shop owner |
-| **Receipts** | **Telegram Bot API** (Python `urllib`) | Free, no extra library; customers get a receipt on their own phone |
+| **Receipts and alerts** | **Telegram Bot API** (Python `urllib`) | Free, no extra library; receipts for customers and stock alerts for the owner, on their own phones |
 | **Remote access** | **Tailscale** | Secure SSH / back-office access from anywhere, no router setup |
 | **Version control** | **Git + GitHub** | Share code within the group and deploy to the Pi with `git pull` |
 
@@ -53,7 +53,7 @@ flowchart TB
 
     P[Payment check<br/>component]
     O[Shop owner<br/>phone / laptop]
-    T[Telegram<br/>customer's phone]
+    T[Telegram<br/>customer's and owner's phones]
 
     M --- C
     C -- HTTP / JSON --> F
@@ -64,7 +64,7 @@ flowchart TB
     S --> G
     P -- payment confirmed --> F
     O -- Tailscale --> F
-    F <-- receipts --> T
+    F <-- receipts, alerts --> T
 ```
 
 ### Components
@@ -74,9 +74,9 @@ flowchart TB
 | **Drink-selection page** (frontend) | Shows drinks, `−` / `+` buttons, cart, total, 10-bottle limit, sold-out items, QR code, countdown, and result screens |
 | **Back-office page** (frontend) | Lets the shop owner manage drinks, stock, sales, late payments, and settings |
 | **Flask server** (backend) | Serves the pages, provides the JSON API, validates orders, handles order status and expiry, reduces stock, triggers the lock |
-| **SQLite database** | Stores drinks, orders, order items, settings, admins, and event logs |
+| **SQLite database** | Stores drinks, orders, order items, settings, admins, the owners' Telegram chats, and event logs |
 | **Lock controller** | Uses gpiozero to switch the relay (unlock / lock) and read the door sensor |
-| **Telegram bot** | Sends a receipt to a customer who scans the QR code on the paid bill and presses Start; can also notify the shop owner about each paid order. Runs in its own threads, so a slow or missing connection never delays the sale or the door |
+| **Telegram bot** | Sends a receipt to a customer who scans the QR code on the paid bill and presses Start. Tells the shop owners which drinks left the fridge and how many are left; owners connect by scanning a QR code in the back-office. Runs in its own threads, so a slow or missing connection never delays the sale or the door |
 | **Payment check** | Confirms that a PromptPay payment was received and notifies the server *(method to be decided)* |
 
 ---
@@ -175,6 +175,12 @@ erDiagram
         text username
         text password_hash
     }
+    telegram_owners {
+        int id PK
+        int chat_id
+        text name
+        datetime added_at
+    }
 ```
 
 | Rule | Where it is enforced |
@@ -239,7 +245,7 @@ To keep the UI smooth: small product images (~300 × 300 px), one Thai font, no 
 
 - The kiosk screen and the server run on the same Pi, so selling does **not** depend on Wi-Fi.
 - **Tailscale** is used for remote SSH and back-office access.
-- Telegram receipts need internet. Without it the bill has no receipt QR code, and the sale and the door work as usual.
+- Telegram receipts and alerts need internet. Without it the bill has no receipt QR code and the owner gets no message, but the sale and the door work as usual.
 - ⚠️ The university Wi-Fi blocks Tailscale. Use a phone hotspot or home Wi-Fi for remote access.
 
 ---

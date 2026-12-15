@@ -167,6 +167,34 @@
               <span class="field-error" data-for="low_stock_threshold"></span>
             </label>
           </section>
+
+          <!-- แจ้งเตือนทาง Telegram (มีผลทันที ไม่เกี่ยวกับปุ่มบันทึก) -->
+          <section class="settings-card" aria-labelledby="secTelegram">
+            <h2 class="settings-title" id="secTelegram">แจ้งเตือนทาง Telegram</h2>
+            <p class="field-help">ทุกครั้งที่น้ำออกจากตู้ คนในรายชื่อนี้จะรู้ทันทีว่าน้ำอะไรออกไปกี่ขวด และเหลือเท่าไหร่ ส่วนนี้มีผลทันที ไม่ต้องกดบันทึก</p>
+
+            <p class="public-warn" id="botOff" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+              บอทยังไม่พร้อม เชื่อมคนใหม่ไม่ได้และแจ้งเตือนอาจส่งไม่ถึง ตรวจว่า server ตั้ง CHILLSIP_TELEGRAM_TOKEN แล้ว ต่ออินเทอร์เน็ตอยู่ และไม่มีเครื่องอื่นเปิดบอทตัวเดียวกัน
+            </p>
+
+            <ul class="owner-list" id="ownerList" aria-label="คนที่ได้รับแจ้งเตือน" hidden></ul>
+            <p class="owner-empty" id="ownerEmpty" hidden>ยังไม่มีใครรับแจ้งเตือน</p>
+
+            <div class="owner-link" id="ownerLink" hidden>
+              <img class="owner-qr" id="ownerQr" alt="QR สำหรับเชื่อม Telegram กับร้าน">
+              <div class="owner-steps">
+                <ol>
+                  <li>สแกนด้วยมือถือของคนที่จะรับแจ้งเตือน</li>
+                  <li>กด <strong>Start</strong> ใน Telegram</li>
+                </ol>
+                <a id="ownerOpen" target="_blank" rel="noopener">เปิด Telegram ในเครื่องนี้แทน</a>
+                <span class="field-help">QR ใช้ได้ 10 นาที ใครสแกนก็เห็นยอดขายของร้าน อย่าส่งรูปนี้ต่อ</span>
+              </div>
+            </div>
+
+            <button type="button" class="outline-pill owner-add" id="ownerAdd" hidden>เชื่อม Telegram</button>
+          </section>
         </div>
       </form>
     </main>

@@ -12,7 +12,7 @@ from urllib.parse import quote
 from flask import Flask, abort, redirect, request, send_from_directory
 
 from . import db
-from .core import auth, images, orders, settings_store
+from .core import auth, images, orders, owners, settings_store
 from .config import load_config
 from .errors import ApiError, register_error_handlers
 from .core.events import log_event
@@ -123,22 +123,25 @@ def _make_door(app: Flask):
 def _make_telegram(app: Flask) -> TelegramBot:
     """สร้างบอทอย่างเดียว ยังไม่ต่อ Telegram (python -m backend เป็นคนเรียก start())"""
 
-    def find_receipt(code):
+    def on_start(code, chat):
         # เรียกจาก thread ของบอท จึงเปิด connection ของตัวเอง
-        order_id = read_receipt_code(app.secret_key, code)
-        if order_id is None:
-            return None
         conn = db.connect(app.config["DB_PATH"])
         try:
-            order = orders.get_order(conn, app.config["CLOCK"](), order_id)
+            now = app.config["CLOCK"]()
+            if code.startswith("owner-"):
+                return owners.connect(conn, now, app.secret_key, code, chat), None
+            order_id = read_receipt_code(app.secret_key, code)
+            if order_id is None:
+                return None
+            order = orders.get_order(conn, now, order_id)
             shop = settings_store.get_settings(conn)["shop_name"]
         except ApiError:  # บิลถูกลบไปแล้ว (เริ่มฐานข้อมูลใหม่)
             return None
         finally:
             conn.close()
-        return (order_id, bill_text(order, f"🧾 ใบเสร็จจาก {shop}")) if order["status"] == "paid" else None
+        return (bill_text(order, f"🧾 ใบเสร็จจาก {shop}"), order_id) if order["status"] == "paid" else None
 
-    bot = TelegramBot(app.config["TELEGRAM_TOKEN"], app.config["TELEGRAM_CHAT_ID"], find_receipt)
+    bot = TelegramBot(app.config["TELEGRAM_TOKEN"], on_start)
     bot.on_event = _event_recorder(app)
     return bot
 

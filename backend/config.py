@@ -46,9 +46,8 @@ def load_config() -> dict:
         "LOCK": os.environ.get("CHILLSIP_LOCK", "mock"),
         # ว่าง = ปิดช่องทาง POST /api/orders/<id>/paid
         "PAYMENT_SECRET": os.environ.get("CHILLSIP_PAYMENT_SECRET", ""),
-        # token ว่าง = ปิดบอททั้งหมด; chat id ว่าง = ส่งใบเสร็จให้ลูกค้าได้ แต่ไม่แจ้งเจ้าของร้าน
+        # ว่าง = ปิดบอท: บิลไม่มี QR ใบเสร็จ และไม่แจ้งเตือนเจ้าของร้าน
         "TELEGRAM_TOKEN": telegram.get("CHILLSIP_TELEGRAM_TOKEN", "").strip(),
-        "TELEGRAM_CHAT_ID": telegram.get("CHILLSIP_TELEGRAM_CHAT_ID", "").strip(),
         "RELAY_PIN": _int("CHILLSIP_RELAY_PIN", 17),
         # 1 = ขา relay กลับด้าน: ล็อกอยู่ = HIGH, ปลดล็อก = LOW (บอร์ด relay แบบ low-level trigger)
         "RELAY_ACTIVE_LOW": _bool("CHILLSIP_RELAY_ACTIVE_LOW"),

@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS events (
     detail    TEXT    NOT NULL DEFAULT ''
 );
 
+-- เจ้าของร้านที่รับแจ้งเตือนทาง Telegram (เชื่อมด้วย QR ในหน้าตั้งค่าร้าน)
+CREATE TABLE IF NOT EXISTS telegram_owners (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id   INTEGER NOT NULL UNIQUE,
+    name      TEXT    NOT NULL,
+    added_at  TEXT    NOT NULL
+);
+
 -- บัญชีหลังบ้าน สร้างด้วย: python -m backend create-admin <ชื่อ>
 CREATE TABLE IF NOT EXISTS admins (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,

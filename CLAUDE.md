@@ -37,11 +37,12 @@ ChillSip คือโมเดลตู้แช่น้ำแบบลูก�
 | `backend/core/auth.py` | บัญชีหลังบ้าน, session cookie, กันเดารหัส |
 | `backend/core/promptpay.py` | สร้าง payload EMVCo + รูป QR เอง |
 | `backend/core/telegram.py` | บอท Telegram: QR ในบิลที่จ่ายแล้ว → ลูกค้ากด Start → ส่งใบเสร็จ (รอรับใน thread แยก, `start()` เรียกจาก `__main__.py` เท่านั้น) |
+| `backend/core/owners.py` | เจ้าของร้านที่รับแจ้งเตือนทาง Telegram: เชื่อมด้วย QR ในหน้าตั้งค่าร้าน, ข้อความว่าน้ำอะไรออกจากตู้ |
 | `backend/core/` อื่น ๆ | `settings_store.py` ค่าตั้งร้าน, `events.py` `log_event()` |
 | `backend/hardware/lock.py` | กลอนประตู `MockDoor` / `GpioDoor` (relay + reed switch, `CHILLSIP_RELAY_ACTIVE_LOW`) |
-| `backend/db/` | connection + `transaction()` (`__init__.py`), `schema.sql`: drinks, orders, order_items, settings, events, admins |
+| `backend/db/` | connection + `transaction()` (`__init__.py`), `schema.sql`: drinks, orders, order_items, settings, events, admins, telegram_owners |
 | `backend/config.py`, `errors.py`, `timeutil.py` | ค่าตั้ง env, `ApiError`, แปลงเวลา (ใช้ร่วมทุกส่วน) |
-| `tests/` | pytest · `conftest.py` มี `FakeClock`, fixture `client` (ล็อกอินแล้ว), `anon`, `conn`, `door` |
+| `tests/` | pytest · `conftest.py` มี `FakeClock`, fixture `client` (ล็อกอินแล้ว), `anon`, `conn`, `door`, `live` (บอทที่ต่อกับ Telegram ปลอม) |
 | `docs/superpowers/` | design (`specs/`) และแผน (`plans/`) ของแต่ละงาน |
 | `deploy/chillsip.service` | systemd บน Pi |
 

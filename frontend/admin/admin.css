@@ -425,6 +425,31 @@ tr.is-out .stock-input { color: #9AA0AE; }
 .qr-remove { color: var(--error); font-size: 0.9em; padding: 4px 2px; }
 #qrError:empty { display: none; }
 
+/* แจ้งเตือนทาง Telegram */
+.owner-list { list-style: none; border: 1px solid var(--royal-line); border-radius: 14px; }
+.owner-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 14px; }
+.owner-row + .owner-row { border-top: 1px solid var(--royal-line); }
+.owner-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.owner-name { max-width: 100%; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.owner-since { color: var(--muted); font-size: 0.82em; white-space: nowrap; }
+.owner-remove { height: 36px; padding: 0 8px; color: var(--error); font-size: 0.9em; }
+.owner-empty { color: var(--muted); }
+.owner-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--royal-soft);
+}
+.owner-qr { width: 190px; height: 190px; border-radius: 12px; }
+.owner-steps { flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; }
+.owner-steps ol { padding-left: 1.3em; line-height: 1.8; }
+.owner-steps a { color: var(--royal); font-weight: 600; }
+.owner-add { align-self: flex-start; }
+.owner-add:disabled { opacity: 0.5; }
+
 .settings-error { background: var(--white); border: 1px solid var(--royal-line); border-radius: var(--radius-card); }
 
 /* =========================================================

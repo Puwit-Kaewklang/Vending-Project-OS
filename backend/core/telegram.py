@@ -1,7 +1,7 @@
-"""บอท Telegram: ส่งใบเสร็จให้ลูกค้าที่สแกน QR ในบิล และแจ้งเจ้าของร้านเมื่อบิลจ่ายแล้ว (ถ้าตั้ง chat id)
+"""บอท Telegram: ส่งใบเสร็จให้ลูกค้าที่สแกน QR ในบิล และแจ้งเจ้าของร้านเมื่อน้ำออกจากตู้ (owners.py)
 
-Telegram ไม่ให้บอททักคนก่อน ลูกค้าจึงต้องเป็นฝ่ายเริ่ม:
-    QR ในบิล = https://t.me/<บอท>?start=<รหัสบิล> → ลูกค้ากด Start → บอทได้ "/start <รหัสบิล>" → ส่งใบเสร็จกลับ
+Telegram ไม่ให้บอททักคนก่อน ลูกค้าและเจ้าของร้านจึงต้องเป็นฝ่ายเริ่ม:
+    QR = https://t.me/<บอท>?start=<รหัส> → คนสแกนกด Start → บอทได้ "/start <รหัส>" → ตอบตามที่ on_start บอก
 
 รับข้อความแบบ long polling (ถาม Telegram ค้างไว้) เพราะ Pi อยู่หลัง NAT รับ webhook ไม่ได้
 ทำใน thread แยกทั้งหมด: เน็ตช้าหรือ Telegram ล่มต้องไม่ทำให้หน้าตู้หรือประตูรอ
@@ -33,7 +33,7 @@ START_RE = re.compile(r"^/start(?:@\w+)?(?:\s+(\S+))?\s*$")
 HELP_TEXT = "ถ้าต้องการใบเสร็จ ให้สแกน QR ในบิลที่หน้าตู้หลังชำระเงิน"
 
 EventCallback = Callable[[str, Optional[int], str], None]
-FindReceipt = Callable[[str], Optional[Tuple[int, str]]]  # รหัสบิล → (เลขบิล, ข้อความใบเสร็จ)
+OnStart = Callable[[str, dict], Optional[Tuple[str, Optional[int]]]]  # รหัสใน QR, แชท → (คำตอบ, เลขบิล)
 
 
 def bill_text(order: dict, heading: str) -> str:
@@ -47,9 +47,12 @@ def bill_text(order: dict, heading: str) -> str:
 
 # ---------- รหัสบิลใน QR: <เลขบิล>-<ลายเซ็น> เดาเลขบิลคนอื่นแล้วขอใบเสร็จไม่ได้ ----------
 
+def sign(secret_key: str, text: str) -> str:
+    return hmac.new(secret_key.encode(), text.encode(), hashlib.sha256).hexdigest()[:16]
+
+
 def receipt_code(secret_key: str, order_id: int) -> str:
-    sig = hmac.new(secret_key.encode(), f"receipt:{order_id}".encode(), hashlib.sha256).hexdigest()[:16]
-    return f"{order_id}-{sig}"
+    return f"{order_id}-{sign(secret_key, f'receipt:{order_id}')}"
 
 
 def read_receipt_code(secret_key: str, code: str) -> int | None:
@@ -66,10 +69,9 @@ def _can_retry(err: Exception) -> bool:
 
 
 class TelegramBot:
-    def __init__(self, token: str, shop_chat_id: str = "", find_receipt: FindReceipt | None = None):
+    def __init__(self, token: str, on_start: OnStart | None = None):
         self._token = token
-        self._shop_chat_id = shop_chat_id
-        self._find_receipt = find_receipt
+        self._on_start = on_start
         self.on_event: EventCallback | None = None
         self.username: str | None = None
         self.online = False
@@ -84,20 +86,14 @@ class TelegramBot:
         return bool(self._token)
 
     def link(self, code: str) -> str | None:
-        """ลิงก์ใน QR ของบิล; None = บอทไม่พร้อม (ไม่ได้ตั้ง token / เน็ตล่ม) หน้าตู้จะไม่แสดง QR"""
+        """ลิงก์ที่ใส่ใน QR; None = บอทไม่พร้อม (ไม่ได้ตั้ง token / เน็ตล่ม) หน้าเว็บจะไม่แสดง QR"""
         return f"https://t.me/{self.username}?start={code}" if self.online else None
 
-    def order_paid(self, order: dict) -> None:
-        """แจ้งเจ้าของร้าน (ถ้าตั้ง chat id) ห้าม raise: แจ้งเตือนพลาดต้องไม่ทำให้การขายพัง"""
-        if not (self._token and self._shop_chat_id):
-            return
-        try:
-            args = (self._shop_chat_id, bill_text(order, "✅ ชำระเงินแล้ว"), order["id"], "shop")
-            threading.Thread(target=self._deliver, args=args, daemon=True).start()
-        except Exception:
-            log.exception("could not start telegram notification")
+    def send(self, chat_id: int, text: str, order_id: int, to: str) -> None:
+        """ส่งใน thread แยก คนเรียกไม่ต้องรอ Telegram (to = ส่งให้ใคร สำหรับ event log)"""
+        threading.Thread(target=self._deliver, args=(chat_id, text, order_id, to), daemon=True).start()
 
-    # ---------- thread ที่รอลูกค้ากด Start ----------
+    # ---------- thread ที่รอคนกด Start ----------
     def start(self) -> None:
         if self.enabled:
             self._thread = threading.Thread(target=self._run, name="telegram", daemon=True)
@@ -146,15 +142,10 @@ class TelegramBot:
         started = START_RE.match(message.get("text") or "")
         if not started:
             return
-        chat_id, code = message["chat"]["id"], started.group(1)
-        receipt = self._find_receipt(code) if code and self._find_receipt else None
-        if receipt is None:
-            # เจ้าของร้านใช้เลขนี้ตั้ง CHILLSIP_TELEGRAM_CHAT_ID ได้
-            log.info("telegram /start without a bill, chat id %s", chat_id)
-            self._deliver(chat_id, HELP_TEXT)
-        else:
-            order_id, text = receipt
-            self._deliver(chat_id, text, order_id, "customer")
+        chat, code = message["chat"], started.group(1)
+        answer = self._on_start(code, chat) if code and self._on_start else None
+        text, order_id = answer or (HELP_TEXT, None)
+        self._deliver(chat["id"], text, order_id, "customer")
 
     # ---------- ส่งข้อความ ----------
     def _deliver(self, chat_id, text: str, order_id: int | None = None, to: str = "") -> None:

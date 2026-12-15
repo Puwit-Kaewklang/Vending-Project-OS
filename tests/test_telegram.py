@@ -6,15 +6,14 @@ import time
 import urllib.error
 
 import pytest
+from fake_telegram import CUSTOMER, START_URL, TOKEN, http_error, start_message
 
 from backend import config
 from backend.api import kiosk
 from backend.core import telegram
 from backend.core.telegram import HELP_TEXT, TelegramBot, bill_text, read_receipt_code, receipt_code
 
-TOKEN = "123456:TEST-token"
 SECRET = {"X-Payment-Secret": "s3cret"}
-CUSTOMER, SHOP = 555, "999"
 ORDER = {
     "id": 1001, "status": "paid", "total": 44, "paid_at": "2026-12-15T10:01:00+07:00",
     "items": [
@@ -24,36 +23,6 @@ ORDER = {
 }
 
 
-class FakeApi:
-    """แทน Telegram: จดคำสั่งที่ส่งไป, ตอบ getUpdates ตามคิว, พังตามที่สั่ง"""
-
-    def __init__(self):
-        self.calls, self.updates, self.fail = [], [], {}
-
-    def __call__(self, method, params=None, timeout=None):
-        self.calls.append((method, params))
-        if self.fail.get(method):
-            raise self.fail[method].pop(0)
-        if method == "getMe":
-            return {"username": "ChillSipTestBot"}
-        if method == "getUpdates":
-            return self.updates.pop(0) if self.updates else []
-        return {}
-
-    @property
-    def sent(self):
-        return [(p["chat_id"], p["text"]) for m, p in self.calls if m == "sendMessage"]
-
-
-def start_message(text, chat_id=CUSTOMER, update_id=1):
-    return {"update_id": update_id, "message": {"chat": {"id": chat_id}, "text": text}}
-
-
-def http_error(code, description):
-    body = io.BytesIO(json.dumps({"ok": False, "description": description}).encode())
-    return urllib.error.HTTPError(f"https://api.telegram.org/bot{TOKEN}/sendMessage", code, "error", {}, body)
-
-
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
     monkeypatch.setattr(telegram, "RETRY_WAITS", (0, 0))
@@ -61,13 +30,8 @@ def no_waiting(monkeypatch):
 
 
 @pytest.fixture
-def api():
-    return FakeApi()
-
-
-@pytest.fixture
 def bot(api, monkeypatch):
-    b = TelegramBot(TOKEN, SHOP, find_receipt=lambda code: (1001, "ใบเสร็จ") if code == "good" else None)
+    b = TelegramBot(TOKEN, lambda code, chat: ("ใบเสร็จ", 1001) if code == "good" else None)
     monkeypatch.setattr(b, "_call", api)
     b.events = []
     b.on_event = lambda kind, order_id, detail: b.events.append((kind, order_id, detail))
@@ -200,12 +164,12 @@ def test_each_update_is_handled_once(bot, api):
 
 
 def test_one_broken_update_does_not_block_the_next(bot, api):
-    def find(code):
+    def answer(code, chat):
         if code == "boom":
             raise RuntimeError("database locked")
-        return 1001, "ใบเสร็จ"
+        return "ใบเสร็จ", 1001
 
-    bot._find_receipt = find
+    bot._on_start = answer
     api.updates = [[start_message("/start boom"), start_message("/start good", 556, update_id=2)]]
     bot._step()
     assert api.sent == [(556, "ใบเสร็จ")]
@@ -233,44 +197,20 @@ def test_thread_runs_until_closed(bot, api):
 
 
 def test_without_token_nothing_starts():
-    b = TelegramBot("", SHOP)
+    b = TelegramBot("")
     b.start()
     assert not b.enabled and b._thread is None and b.link("x") is None
 
 
-# ---------- แจ้งเจ้าของร้าน (ไม่บังคับ) ----------
-
-def test_shop_is_notified_only_with_chat_id(bot, monkeypatch):
-    sent = []
-    done = threading.Event()
-    monkeypatch.setattr(bot, "_deliver", lambda *a: (sent.append(a), done.set()))
-    bot.order_paid(ORDER)
-    assert done.wait(5)
-    chat_id, text, order_id, to = sent[0]
-    assert (chat_id, order_id, to) == (SHOP, 1001, "shop")
-    assert "#1001" in text
-
-    no_chat = TelegramBot(TOKEN, "")
-    monkeypatch.setattr(no_chat, "_deliver", lambda *a: pytest.fail("must not send"))
-    no_chat.order_paid(ORDER)
-
-
-def test_order_paid_never_raises(bot):
-    bot.order_paid({})  # ข้อมูลบิลไม่ครบ: แจ้งเตือนพลาดต้องไม่ทำให้การขายพัง
+def test_send_does_not_wait_for_telegram(bot, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    monkeypatch.setattr(bot, "_call", lambda *a, **k: (started.set(), release.wait(10)))
+    bot.send(CUSTOMER, "x", 1001, "shop Tay")  # กลับมาทันทีทั้งที่ Telegram ยังไม่ตอบ
+    assert started.wait(5) and bot.events == []
+    release.set()
 
 
 # ---------- ต่อเข้ากับการขาย ----------
-
-@pytest.fixture
-def live(app, api, monkeypatch):
-    """บอทของ app ที่ต่อกับ Telegram ปลอมแล้ว (ไม่มี chat id ของร้าน)"""
-    b = app.extensions["telegram"]
-    b._token = TOKEN
-    monkeypatch.setattr(b, "_call", api)
-    b._step()
-    api.calls.clear()
-    return b
-
 
 def create(client):
     return client.post("/api/orders", json={"items": [{"drink_id": 3, "quantity": 2}]}).get_json()["id"]
@@ -340,10 +280,9 @@ def test_scan_then_start_delivers_the_receipt(client, live, api, conn, monkeypat
     monkeypatch.setattr(kiosk, "qr_png", lambda text: (links.append(text), real_qr_png(text))[1])
     oid = pay(client)
     client.get(f"/api/orders/{oid}/receipt-qr.png")
-    prefix = "https://t.me/ChillSipTestBot?start="
-    assert links[0].startswith(prefix)
+    assert links[0].startswith(START_URL)
 
-    api.updates = [[start_message("/start " + links[0][len(prefix):])]]  # สิ่งที่ Telegram ส่งมาเมื่อลูกค้ากด Start
+    api.updates = [[start_message("/start " + links[0][len(START_URL):])]]  # สิ่งที่ Telegram ส่งมาเมื่อลูกค้ากด Start
     live._step()
     (chat_id, text), = api.sent
     assert chat_id == CUSTOMER
@@ -361,87 +300,55 @@ def test_code_of_unpaid_or_missing_bill_gets_help(app, client, live, api):
     assert [text for _, text in api.sent] == [HELP_TEXT, HELP_TEXT]
 
 
-def test_shop_notified_once_per_paid_bill(app, client, clock, monkeypatch):
-    shop = []
-    monkeypatch.setattr(app.extensions["telegram"], "order_paid", lambda o: shop.append((o["id"], o["status"])))
-    a = create(client)
-    client.post(f"/api/admin/orders/{a}/confirm-payment")
-    client.post(f"/api/admin/orders/{a}/confirm-payment")  # ซ้ำ → 409
-    b = pay(client)
-    cancelled, late = create(client), create(client)
-    client.post(f"/api/orders/{cancelled}/cancel")
-    client.post(f"/api/admin/orders/{cancelled}/confirm-payment")
-    clock.advance(301)
-    client.post(f"/api/admin/orders/{late}/confirm-payment")
-    assert shop == [(a, "paid"), (b, "paid")]
-
-
-def test_slow_telegram_does_not_delay_sale_or_door(app, client, door, monkeypatch):
-    started, release = threading.Event(), threading.Event()
-    b = app.extensions["telegram"]
-    b._token, b._shop_chat_id = TOKEN, SHOP
-    monkeypatch.setattr(b, "_call", lambda *a, **k: (started.set(), release.wait(10)))
-    oid = create(client)
-    res = client.post(f"/api/admin/orders/{oid}/confirm-payment")  # ต้องตอบทั้งที่ Telegram ยังไม่ตอบ
-    assert res.status_code == 200 and res.get_json()["status"] == "paid"
-    assert door.unlocks == [("paid", oid)]
-    assert started.wait(5) and not release.is_set()
-    release.set()
-
-
 # ---------- ที่มาของ token: env หรือไฟล์ telegram.secret ----------
 
 @pytest.fixture
 def secret_file(tmp_path, monkeypatch):
     """แทน telegram.secret จริงของเครื่องที่รัน test"""
     monkeypatch.delenv("CHILLSIP_TELEGRAM_TOKEN", raising=False)
-    monkeypatch.delenv("CHILLSIP_TELEGRAM_CHAT_ID", raising=False)
     path = tmp_path / "telegram.secret"
     monkeypatch.setattr(config, "TELEGRAM_FILE", path)
     return path
 
 
-def telegram_config():
-    cfg = config.load_config()
-    return cfg["TELEGRAM_TOKEN"], cfg["TELEGRAM_CHAT_ID"]
+def telegram_token():
+    return config.load_config()["TELEGRAM_TOKEN"]
 
 
 def test_config_reads_and_trims_env(secret_file, monkeypatch):
     monkeypatch.setenv("CHILLSIP_TELEGRAM_TOKEN", f" {TOKEN}\n")
-    monkeypatch.setenv("CHILLSIP_TELEGRAM_CHAT_ID", "-100123 ")
-    assert telegram_config() == (TOKEN, "-100123")
+    assert telegram_token() == TOKEN
 
 
 def test_config_reads_secret_file_as_notepad_saves_it(secret_file):
     # Notepad ใส่ BOM หน้าไฟล์และจบบรรทัดด้วย CRLF
-    text = f"CHILLSIP_TELEGRAM_TOKEN= {TOKEN} \r\n# คำอธิบาย\r\n\r\nCHILLSIP_TELEGRAM_CHAT_ID=-100123\r\n"
-    secret_file.write_bytes(text.encode("utf-8-sig"))
-    assert telegram_config() == (TOKEN, "-100123")
+    secret_file.write_bytes(f"# คำอธิบาย\r\n\r\nCHILLSIP_TELEGRAM_TOKEN= {TOKEN} \r\n".encode("utf-8-sig"))
+    assert telegram_token() == TOKEN
 
 
 def test_commented_or_empty_lines_in_secret_file_leave_the_bot_off(secret_file):
-    secret_file.write_text(f"# CHILLSIP_TELEGRAM_TOKEN={TOKEN}\nCHILLSIP_TELEGRAM_CHAT_ID=\n", encoding="utf-8")
-    assert telegram_config() == ("", "")
+    secret_file.write_text(f"# CHILLSIP_TELEGRAM_TOKEN={TOKEN}\nCHILLSIP_TELEGRAM_TOKEN=\n", encoding="utf-8")
+    assert telegram_token() == ""
 
 
 @pytest.mark.parametrize("env", [TOKEN, ""])
 def test_env_wins_over_secret_file(secret_file, monkeypatch, env):
     secret_file.write_text("CHILLSIP_TELEGRAM_TOKEN=from-file\n", encoding="utf-8")
     monkeypatch.setenv("CHILLSIP_TELEGRAM_TOKEN", env)  # ตั้งเป็นค่าว่าง = ปิดบอทเฉพาะรอบนี้
-    assert telegram_config()[0] == env
+    assert telegram_token() == env
 
 
 def test_missing_secret_file_is_normal(secret_file, caplog):
-    assert telegram_config() == ("", "")
+    assert telegram_token() == ""
     assert caplog.text == ""
 
 
 def test_unreadable_secret_file_is_logged_and_shop_still_opens(secret_file, caplog):
     secret_file.mkdir()  # อ่านไม่ได้ เหมือนไฟล์ที่เป็นของผู้ใช้อื่นบน Pi
-    assert telegram_config() == ("", "")
+    assert telegram_token() == ""
     assert "telegram.secret" in caplog.text
 
 
 def test_secret_file_saved_in_another_encoding_does_not_stop_the_server(secret_file):
     secret_file.write_text(f"CHILLSIP_TELEGRAM_TOKEN={TOKEN}\n", encoding="utf-16")
-    assert telegram_config() == ("", "")
+    assert telegram_token() == ""

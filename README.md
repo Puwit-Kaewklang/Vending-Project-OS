@@ -46,6 +46,7 @@ A low-cost controller built on a **Raspberry Pi 3** is added to the fridge:
 - Automatic door unlock after a confirmed payment, and automatic relock
 - Back-office for drinks, prices, stock, sales, and shop settings
 - Optional receipt by Telegram: the customer scans a QR code on the paid bill
+- Telegram alerts for the shop owner: which drinks just left the fridge, how many bottles are left, and today's total
 - System and event logs for troubleshooting and auditing
 
 ---
@@ -123,7 +124,7 @@ flowchart LR
     L --> S[Restock]
     L --> R[View sales and orders]
     L --> P[Resolve late payments]
-    L --> T[Shop settings<br/>PromptPay ID, payment time, max bottles]
+    L --> T[Shop settings<br/>PromptPay ID, payment time, max bottles, Telegram alerts]
 ```
 
 ---
