@@ -59,35 +59,73 @@ python -m venv .venv
 
 ## ติดตั้งบน Raspberry Pi
 
+ตู้จริงใช้ user `g2` และโปรเจคอยู่ที่ `/opt/vending-project/Vending-Project-OS`
+ถ้าเปลี่ยน user หรือโฟลเดอร์ ต้องแก้ `User=`, `WorkingDirectory=`, `ExecStart=` ใน [deploy/chillsip.service](../deploy/chillsip.service) และ `CHILLSIP_DB` ให้ตรงกัน
+
 ```bash
-git clone https://github.com/Puwit-Kaewklang/Vending-Project-OS.git ~/Vending-Project-OS
-cd ~/Vending-Project-OS
+APP=/opt/vending-project/Vending-Project-OS
+sudo mkdir -p /opt/vending-project
+sudo chown g2:g2 /opt/vending-project
+git clone https://github.com/Puwit-Kaewklang/Vending-Project-OS.git $APP
+cd $APP
 python3 -m venv --system-site-packages .venv   # ใช้ gpiozero/lgpio ที่มากับ Pi OS
 .venv/bin/pip install -r requirements-pi.txt
+
+# server ต้องเขียน chillsip.db, chillsip.db.secret และ images/ ในโฟลเดอร์นี้ได้
+sudo chown -R g2:g2 $APP
 
 # เวลาต้องตรง: ทั้งการนับถอยหลังและการแบ่งวันในประวัติการขายใช้เวลา
 sudo timedatectl set-timezone Asia/Bangkok
 timedatectl status          # ต้องเห็น "System clock synchronized: yes"
 
-sudo usermod -aG gpio pi    # ให้ user เข้าถึงขา GPIO ได้
+sudo usermod -aG gpio g2    # ให้ user เข้าถึงขา GPIO ได้ (เช็กด้วย: id g2)
 
-# ค่าตั้งของร้าน (ไม่อยู่ใน git)
-sudo tee /etc/chillsip.env <<'EOF'
+# ค่าตั้งของร้าน (ไม่อยู่ใน git) ดูตัวแปรทั้งหมดในตารางด้านบน
+sudo tee /etc/chillsip.env > /dev/null <<'EOF'
 CHILLSIP_LOCK=gpio
 CHILLSIP_PROMPTPAY_ID=0812345678
-CHILLSIP_DB=/home/pi/Vending-Project-OS/chillsip.db
+CHILLSIP_DB=/opt/vending-project/Vending-Project-OS/chillsip.db
+CHILLSIP_RELAY_ACTIVE_LOW=1
 EOF
+sudo chown root:g2 /etc/chillsip.env && sudo chmod 640 /etc/chillsip.env
 
-# บัญชีหลังบ้าน (รันในโฟลเดอร์โปรเจค ใช้ฐานข้อมูล chillsip.db เดียวกับ server)
+# บัญชีหลังบ้าน: โหลดค่าจาก env ก่อน จะได้ใช้ฐานข้อมูลเดียวกับ server
+set -a; source /etc/chillsip.env; set +a
 .venv/bin/python -m backend create-admin owner
 
 sudo cp deploy/chillsip.service /etc/systemd/system/
+sudo chmod 644 /etc/systemd/system/chillsip.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now chillsip
-journalctl -u chillsip -f
+journalctl -u chillsip -f   # ต้องเห็น "ChillSip listening on http://0.0.0.0:8000 (lock=gpio)"
 ```
 
-อัปเดต: `git pull && sudo systemctl restart chillsip`
+- `CHILLSIP_RELAY_ACTIVE_LOW=1`: ล็อกอยู่ = ขา relay HIGH (LED ติด), ปลดล็อก = LOW (LED ดับ) ใช้กับบอร์ด relay แบบ low-level trigger ด้วย ตั้ง `0` หรือลบบรรทัดทิ้ง = กลับด้าน
+- ทดสอบ relay: เข้า `http://<IP ของ Pi>:8000/admin/` กด **ปลดล็อกประตู** แล้วดูว่าขาเปลี่ยน และกลับเองเมื่อครบ `CHILLSIP_RELOCK_SECONDS`
+- ระหว่างบูตหรือตอน service หยุด ขา relay ไม่มีใครคุม (ไม่มีไฟออก) เลือกกลอนให้สอดคล้องกับเรื่องนี้
+
+### อัปเดตโค้ด
+
+```bash
+cd /opt/vending-project/Vending-Project-OS
+git pull
+.venv/bin/pip install -r requirements-pi.txt          # เฉพาะเมื่อ requirements-pi.txt เปลี่ยน
+sudo cp deploy/chillsip.service /etc/systemd/system/ && sudo systemctl daemon-reload   # เฉพาะเมื่อไฟล์ service เปลี่ยน
+sudo systemctl restart chillsip
+```
+
+แก้ `/etc/chillsip.env` แล้วต้อง `sudo systemctl restart chillsip` ค่าใหม่ถึงจะมีผล
+
+### เจอปัญหา (`journalctl -u chillsip -n 30 --no-pager`)
+
+| ใน log | สาเหตุ / วิธีแก้ |
+|---|---|
+| `status=217/USER` | ไม่มี user ตาม `User=` หรือ group ตาม `SupplementaryGroups=` · เช็ก `systemctl cat chillsip` ว่าเป็นไฟล์ล่าสุด แล้ว `daemon-reload` |
+| `status=203/EXEC` | path ใน `ExecStart=` ผิด หรือยังไม่ได้สร้าง `.venv` |
+| `Failed to cat ...: Permission denied` | สิทธิ์ไฟล์ service ผิด: `sudo chmod 644 /etc/systemd/system/chillsip.service` |
+| `Address already in use` | มีโปรแกรมใช้ port 8000 อยู่ (เช่นรัน `python -m backend` ค้างไว้เอง) ดูด้วย `sudo ss -ltnp \| grep :8000` แล้วปิดตัวนั้น หรือตั้ง `CHILLSIP_PORT` |
+| `PROMPTPAY` | โหมด `gpio` ต้องตั้ง `CHILLSIP_PROMPTPAY_ID` |
+| `unable to open database` / `Permission denied` ในโฟลเดอร์โปรเจค | `sudo chown -R g2:g2 /opt/vending-project/Vending-Project-OS` |
 
 จอหน้าตู้: เปิด Chromium แบบ kiosk ที่ `http://localhost:8000/`
 
