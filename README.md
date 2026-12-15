@@ -140,4 +140,4 @@ These points still need to be agreed by the group:
 - [x] How a payment is verified — the shop owner presses **Confirm payment** in the back-office (an external checker can later call `POST /api/orders/<id>/paid` with a shared secret)
 - [x] How the server triggers the door lock — direct call to the lock controller inside the Flask process (`backend/lock.py`)
 - [x] Final handling of late payments — saved as `paid_late`, door stays locked; the owner chooses *refund* or *gave drinks* (unlocks once)
-- [ ] Back-office login (the back-office is open to anyone who can reach the Pi — use Tailscale only)
+- [x] Back-office login — accounts created on the Pi with `python -m backend create-admin <name>`; the back-office can also unlock the door manually
