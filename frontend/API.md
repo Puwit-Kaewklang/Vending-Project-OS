@@ -22,7 +22,7 @@ backend อยู่ในโฟลเดอร์ `backend/` แล้ว (ว�
 | วันที่ใน query | `YYYY-MM-DD` ตามเวลาไทย (Asia/Bangkok) |
 | เงิน | บาท เป็นจำนวนเต็ม |
 | id | ตัวเลข |
-| การเข้าสู่ระบบ | ยังไม่มี `/api/admin/*` เปิดอยู่ ระบบยังไม่เปิดให้สาธารณะใช้ |
+| การเข้าสู่ระบบ | `/api/admin/*` ทุกตัว (ยกเว้น `login`) ต้องมี session cookie ไม่มี → `401` · API หน้าตู้ไม่ต้องล็อกอิน |
 
 ### การเสิร์ฟไฟล์หน้าเว็บ
 
@@ -215,6 +215,25 @@ pending ──เงินเข้าก่อนหมดเวลา──▶
 ---
 
 ## หลังบ้าน (เจ้าของร้าน)
+
+### เข้าสู่ระบบ — หน้า A1
+
+| Method | Path | ขาไป | ขากลับ |
+|---|---|---|---|
+| `POST` | `/api/admin/login` | `{ username, password }` | `{ username }` + cookie `chillsip_admin` · `401` ผิด · `429` ผิด 5 ครั้ง รอ 5 นาที |
+| `POST` | `/api/admin/logout` | — | `204` |
+| `GET` | `/api/admin/me` | — | `{ username }` หรือ `401` |
+
+- หน้า `/admin/*.html` (ยกเว้น `login.html`) ถ้ายังไม่ล็อกอิน server redirect ไป `/admin/login.html?next=<หน้าเดิม>`
+- request ไหนได้ `401` หน้าเว็บพาไปหน้าเข้าสู่ระบบเอง (`common.js`)
+- บัญชีสร้างบน Pi ด้วย `python -m backend create-admin <ชื่อ>` ไม่มีหน้าสมัคร
+
+### ประตู
+
+#### `POST /api/admin/door/unlock`
+
+ปุ่ม "ปลดล็อกประตู" ท้ายเมนูซ้าย ตอบ `{ "unlocked": true }` · `503` ถ้าฮาร์ดแวร์ขัดข้อง
+ล็อกกลับเองเมื่อประตูเปิดแล้วปิด หรือครบ `CHILLSIP_RELOCK_SECONDS` · บันทึก event `manual_unlock` พร้อมชื่อผู้ใช้
 
 ### น้ำ — หน้า A3 จัดการน้ำ
 

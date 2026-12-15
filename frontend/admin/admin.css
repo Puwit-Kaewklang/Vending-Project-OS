@@ -641,6 +641,7 @@ tr.is-out .stock-input { color: #9AA0AE; }
   .side-brand .brand::first-letter { font-size: 26px; }
   .side-tag,
   .side-link span,
+  .side-user,
   .side-reset { display: none; }
   .side-link { justify-content: center; padding: 12px; }
 
@@ -658,3 +659,45 @@ tr.is-out .stock-input { color: #9AA0AE; }
   .side-link .side-count { display: inline-flex; position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; font-size: 11px; padding: 0 4px; }
   .late-banner { flex-wrap: wrap; }
 }
+
+/* =========================================================
+   A1 เข้าสู่ระบบ + ส่วนบัญชีในเมนูซ้าย
+   ========================================================= */
+.login-body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--pad);
+  background: var(--navy);
+}
+.login-card {
+  width: min(100%, 400px);
+  background: var(--white);
+  border-radius: var(--radius-card);
+  padding: clamp(24px, 3vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.login-brand { display: flex; align-items: baseline; gap: 10px; }
+.login-brand .brand { font-size: clamp(26px, 2.2vw, 32px); }
+.login-tag { color: var(--muted); font-weight: 600; }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login-title { font-size: clamp(20px, 1.6vw, 24px); font-weight: 800; letter-spacing: -0.01em; }
+.login-submit { width: 100%; }
+.login-submit:disabled { opacity: 0.6; cursor: default; }
+.login-help { color: var(--muted); font-size: 0.82em; line-height: 1.6; }
+.login-help code { font-size: 0.95em; background: var(--royal-soft); padding: 1px 6px; border-radius: 6px; }
+
+.side-account {
+  border-top: 1px solid var(--on-navy-line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.side-user { color: var(--on-navy-muted); font-size: 0.85em; padding: 4px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-user strong { color: var(--white); }
+.side-unlock { background: var(--lime); color: var(--navy); }
+.side-unlock:hover { background: var(--lime-hover); color: var(--navy); }
+.side-unlock:disabled { opacity: 0.6; cursor: default; }

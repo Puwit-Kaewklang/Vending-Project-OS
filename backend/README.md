@@ -23,10 +23,11 @@ Flask + SQLite เสิร์ฟหน้าเว็บใน `frontend/` แ�
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt      # Windows (Linux/Mac: .venv/bin/pip)
+.venv/Scripts/python -m backend create-admin owner  # สร้างบัญชีหลังบ้าน (ถามรหัสผ่าน)
 .venv/Scripts/python -m backend                   # http://localhost:8000
 ```
 
-- หน้าตู้ `http://localhost:8000/` · หลังบ้าน `http://localhost:8000/admin/`
+- หน้าตู้ `http://localhost:8000/` · หลังบ้าน `http://localhost:8000/admin/` (ต้องเข้าสู่ระบบ)
 - ประตูเป็นแบบจำลอง: การปลดล็อก/ล็อกขึ้นใน log ของ terminal
 - ฐานข้อมูลอยู่ที่ `chillsip.db` (ลบทิ้งได้ถ้าอยากเริ่มใหม่ จะสร้างใหม่พร้อมน้ำตั้งต้น)
 
@@ -51,6 +52,7 @@ python -m venv .venv
 | `CHILLSIP_RELOCK_SECONDS` | `60` | ล็อกกลับเองหลังปลดล็อกกี่วินาที |
 | `CHILLSIP_PAYMENT_SECRET` | ว่าง | รหัสลับของ `POST /api/orders/<id>/paid` ว่าง = ปิดช่องทางนี้ |
 | `CHILLSIP_DB` | `chillsip.db` | ไฟล์ฐานข้อมูล |
+| `CHILLSIP_SECRET_KEY` | สร้างไฟล์ `<DB>.secret` เอง | กุญแจลงลายเซ็น cookie ของหลังบ้าน |
 | `CHILLSIP_HOST` / `CHILLSIP_PORT` | `0.0.0.0` / `8000` | ที่อยู่ server |
 
 ## ติดตั้งบน Raspberry Pi
@@ -74,6 +76,9 @@ CHILLSIP_PROMPTPAY_ID=0812345678
 CHILLSIP_DB=/home/pi/Vending-Project-OS/chillsip.db
 EOF
 
+# บัญชีหลังบ้าน (รันในโฟลเดอร์โปรเจค ใช้ฐานข้อมูล chillsip.db เดียวกับ server)
+.venv/bin/python -m backend create-admin owner
+
 sudo cp deploy/chillsip.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now chillsip
@@ -84,8 +89,16 @@ journalctl -u chillsip -f
 
 จอหน้าตู้: เปิด Chromium แบบ kiosk ที่ `http://localhost:8000/`
 
-> ⚠️ **หลังบ้านยังไม่มีระบบเข้าสู่ระบบ** ใครเข้าถึง port 8000 ได้ (เช่นต่อ Wi-Fi เดียวกับ Pi) ก็กด "ยืนยันเงินเข้า" เพื่อเปิดประตูได้โดยไม่จ่ายเงิน
-> ให้ Pi อยู่ในเครือข่ายที่ลูกค้าเข้าไม่ได้ เข้าหลังบ้านจากที่อื่นผ่าน Tailscale เท่านั้น อย่าเปิด port ออกอินเทอร์เน็ต และควรทำระบบเข้าสู่ระบบก่อนใช้จริง
+## บัญชีหลังบ้าน
+
+- หลังบ้านทุกหน้าและทุก `/api/admin/*` ต้องเข้าสู่ระบบ หน้าตู้ลูกค้าไม่ต้อง
+- สร้างบัญชี / เปลี่ยนรหัสผ่าน: `python -m backend create-admin <ชื่อ>` (รหัสอย่างน้อย 8 ตัว) เปลี่ยนรหัสแล้วเครื่องที่ล็อกอินค้างไว้ต้องเข้าใหม่
+- ลบบัญชี: `sqlite3 chillsip.db "DELETE FROM admins WHERE username = '<ชื่อ>'"`
+- ล็อกอินค้างไว้ 7 วัน · ใส่รหัสผิด 5 ครั้งจากเครื่องเดียวกัน ต้องรอ 5 นาที
+- กุญแจของ session อยู่ในไฟล์ `chillsip.db.secret` (สร้างเองครั้งแรก ห้ามแชร์ ลบทิ้ง = ทุกคนต้องล็อกอินใหม่) หรือตั้ง `CHILLSIP_SECRET_KEY`
+- ปุ่ม **ปลดล็อกประตู** ท้ายเมนูซ้าย ใช้ตอนเติมน้ำหรือประตูไม่เปิดให้ลูกค้า ล็อกกลับเองเหมือนปกติ และบันทึกใน event log ว่าใครกด
+
+> ⚠️ ระบบใช้ HTTP ธรรมดา รหัสผ่านวิ่งในเครือข่ายแบบไม่เข้ารหัส เข้าหลังบ้านจากที่อื่นผ่าน Tailscale เท่านั้น (Tailscale เข้ารหัสให้) อย่าเปิด port ออกอินเทอร์เน็ต
 
 ## ช่องทางยืนยันเงินจากระบบภายนอก
 

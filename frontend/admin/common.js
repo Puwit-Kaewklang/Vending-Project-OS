@@ -18,8 +18,17 @@ async function request(method, url, body) {
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
   });
+  if (res.status === 401 && !USE_MOCK) {
+    goToLogin();
+    throw new Error("HTTP 401");
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.status === 204 ? null : res.json();
+}
+
+// session หมดอายุ / ยังไม่ล็อกอิน → หน้าเข้าสู่ระบบ แล้วกลับมาหน้าเดิม
+function goToLogin() {
+  location.href = `login.html?next=${encodeURIComponent(location.pathname + location.search)}`;
 }
 
 /* =========================================================
@@ -36,7 +45,7 @@ async function request(method, url, body) {
                                       contact_text, line_id, line_qr? }
                               line_qr: ไม่ส่ง = ไม่เปลี่ยนรูป, null = ลบรูป, data URL = รูปใหม่
                               ตอบ: ค่าทั้งหมดหลังบันทึก (รูปแบบเดียวกับ GET)
-                              ยังไม่รับ PromptPay ID จนกว่าจะมีระบบเข้าสู่ระบบ (A1)
+                              ไม่รับ PromptPay ID ทางนี้ (ตั้งที่ server ด้วย CHILLSIP_PROMPTPAY_ID)
    ========================================================= */
 async function apiGetSettings() {
   if (USE_MOCK) return MockStore.getSettings();
@@ -133,6 +142,66 @@ if (USE_MOCK) {
     if ((e.key === MockStore.KEY || e.key === MockStore.SETTINGS_KEY) && !document.getElementById("page-drinks")) refreshStockBadge();
   });
 }
+
+/* =========================================================
+   บัญชี + ปลดล็อกประตู (ท้ายเมนูซ้ายทุกหน้า)
+     GET  /api/admin/me           ตอบ: { username }
+     POST /api/admin/door/unlock  ตอบ: { unlocked: true } · 503 = ฮาร์ดแวร์ขัดข้อง
+     POST /api/admin/logout
+   ========================================================= */
+async function setupAccount() {
+  const foot = document.querySelector(".side-foot");
+  if (!foot) return;
+  const box = document.createElement("div");
+  box.className = "side-account";
+  box.innerHTML = `
+    <span class="side-user">เข้าสู่ระบบเป็น <strong></strong></span>
+    <button type="button" class="side-link side-unlock" id="unlockDoor">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+      <span>ปลดล็อกประตู</span>
+    </button>
+    <button type="button" class="side-link" id="logout">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H4"/></svg>
+      <span>ออกจากระบบ</span>
+    </button>`;
+  foot.append(box);
+
+  if (USE_MOCK) {
+    box.querySelector("strong").textContent = "โหมดจำลอง";
+  } else {
+    try {
+      box.querySelector("strong").textContent = (await request("GET", "/api/admin/me")).username;
+    } catch { /* 401 → request() พาไปหน้าเข้าสู่ระบบแล้ว */ }
+  }
+
+  $("unlockDoor").addEventListener("click", async () => {
+    const ok = await confirmAction(
+      "ปลดล็อกประตูตู้?",
+      "ประตูจะล็อกเองเมื่อเปิดแล้วปิด หรือครบเวลาที่ตั้งไว้ (ค่าเริ่มต้น 60 วินาที)",
+      "ปลดล็อก"
+    );
+    if (!ok) return;
+    const button = $("unlockDoor");
+    button.disabled = true;
+    try {
+      if (!USE_MOCK) await request("POST", "/api/admin/door/unlock");
+      showToast("ปลดล็อกประตูแล้ว");
+    } catch (err) {
+      console.error("ปลดล็อกประตูไม่สำเร็จ:", err);
+      showToast("ปลดล็อกไม่สำเร็จ ตรวจสอบตู้หรือ log ของ server");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("logout").addEventListener("click", async () => {
+    if (!USE_MOCK) {
+      try { await request("POST", "/api/admin/logout"); } catch { /* ออกอยู่แล้ว */ }
+    }
+    location.href = "login.html";
+  });
+}
+setupAccount();
 
 /* ---------- เมนูที่ยังไม่ได้ทำ ---------- */
 document.querySelectorAll("[data-soon]").forEach((a) =>
