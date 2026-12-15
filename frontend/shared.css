@@ -1,0 +1,113 @@
+/* =========================================================
+   ChillSip — สไตล์ที่ใช้ร่วมกัน (หน้าตู้ลูกค้า + หลังบ้าน admin)
+   แบบอ้างอิง: Lovable (screenshot-spark-replica-6981)
+   ========================================================= */
+
+@font-face {
+  font-family: "Noto Sans Thai";
+  src: url("fonts/NotoSansThai-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* ชุดสี */
+  --ink: #0B0F14;
+  --navy: #0B1A5C;
+  --royal: #2F5BFF;
+  --lime: #D4F53C;
+  --white: #FFFFFF;
+
+  /* สีย่อยที่ได้จากชุดสี */
+  --royal-soft: #F3F5FF;          /* พื้นหน้า, พื้นรูปสินค้า */
+  --royal-line: #E0E6FF;          /* ขอบการ์ดปกติ (ฟ้าอ่อน ไม่ใช่เขียว) */
+  --royal-hover: #A9BCFF;         /* ขอบการ์ดตอนชี้เมาส์ */
+  --royal-press: #1E47E6;
+  --lime-edge: #A8C41E;           /* ขอบปุ่ม Lime บนพื้นขาว */
+  --lime-hover: #C6E62E;
+  --muted: #5A6172;               /* ตัวหนังสือรองบนพื้นสว่าง */
+  --pill: #E2E4E8;                /* ป้าย "หมด" (เทากลาง ไม่อมม่วง) */
+  --pill-text: #3E4452;
+  --on-navy-muted: rgba(255, 255, 255, 0.68);
+  --on-navy-line: rgba(255, 255, 255, 0.18);
+  --error-on-navy: #FFC9CB;
+
+  /* สีสถานะ (นอกชุดสี ใช้แค่ตัวหนังสือ/ไอคอนเล็ก) */
+  --warn: #B45309;
+  --warn-soft: #FDF1E2;
+  --error: #C0262D;
+  --error-soft: #FDE8E9;
+
+  /* ขนาด */
+  --radius-card: 18px;
+  --radius-image: 12px;
+  --pad: clamp(20px, 3vw, 44px);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: "Noto Sans Thai", sans-serif;
+  background: var(--royal-soft);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+img, svg { display: block; -webkit-user-drag: none; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+button:disabled { cursor: not-allowed; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
+
+.brand {
+  font-size: clamp(28px, 3.2vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+/* ---------- ปุ่มหลัก / รอง / ข้อความ ---------- */
+.cta-button,
+.outline-button,
+.text-button {
+  height: clamp(52px, 5.2vw, 70px);
+  border-radius: 999px;
+  font-size: clamp(16px, 1.6vw, 22px);
+  font-weight: 700;
+  padding: 0 2em;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+.cta-button { background: var(--lime); color: var(--ink); font-weight: 800; }
+.cta-button:not(:disabled):hover { background: var(--lime-hover); }
+.outline-button { background: var(--white); color: var(--royal); border: 1.5px solid var(--royal); }
+.outline-button:not(:disabled):hover { background: var(--royal-soft); }
+.text-button { color: var(--muted); padding: 0 1.2em; }
+.text-button:not(:disabled):hover { color: var(--ink); }
+.cta-button:disabled,
+.outline-button:disabled { opacity: 0.5; }
+
+/* ---------- แจ้งเตือนชั่วคราว ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: var(--lime);
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: clamp(14px, 1.4vw, 19px);
+  font-weight: 600;
+  z-index: 60;
+}

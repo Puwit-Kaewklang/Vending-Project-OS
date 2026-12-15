@@ -1,0 +1,10 @@
+[
+  { "id": 1, "name": "น้ำดื่ม",     "size_ml": 600, "price": 10, "image_url": "", "stock": 12, "is_active": true, "sort_order": 1 },
+  { "id": 2, "name": "น้ำแร่",      "size_ml": 500, "price": 15, "image_url": "", "stock": 8,  "is_active": true, "sort_order": 2 },
+  { "id": 3, "name": "โคล่า",       "size_ml": 325, "price": 17, "image_url": "", "stock": 10, "is_active": true, "sort_order": 3 },
+  { "id": 4, "name": "น้ำส้ม",      "size_ml": 350, "price": 20, "image_url": "", "stock": 6,  "is_active": true, "sort_order": 4 },
+  { "id": 5, "name": "ชาเขียว",     "size_ml": 420, "price": 20, "image_url": "", "stock": 9,  "is_active": true, "sort_order": 5 },
+  { "id": 6, "name": "กาแฟกระป๋อง", "size_ml": 180, "price": 15, "image_url": "", "stock": 7,  "is_active": true, "sort_order": 6 },
+  { "id": 7, "name": "เกลือแร่",     "size_ml": 500, "price": 15, "image_url": "", "stock": 0,  "is_active": true, "sort_order": 7 },
+  { "id": 8, "name": "นมเปรี้ยว",    "size_ml": 180, "price": 12, "image_url": "", "stock": 5,  "is_active": true, "sort_order": 8 }
+]
