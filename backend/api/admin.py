@@ -6,11 +6,11 @@ import logging
 
 from flask import Blueprint, current_app, jsonify, request, session
 
-from . import auth, drinks, orders, settings_store
-from .api_kiosk import json_body, now
-from .db import get_db
-from .errors import ApiError
-from .events import log_event
+from ..core import auth, drinks, orders, settings_store
+from .kiosk import json_body, now
+from ..db import get_db
+from ..errors import ApiError
+from ..core.events import log_event
 
 log = logging.getLogger("chillsip")
 

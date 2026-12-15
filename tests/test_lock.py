@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from backend.lock import MockDoor, make_lock
+from backend.hardware.lock import MockDoor, make_lock
 
 
 @pytest.fixture

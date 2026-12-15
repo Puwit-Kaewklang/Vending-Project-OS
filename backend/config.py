@@ -1,5 +1,7 @@
 """ค่าตั้งฝั่ง server อ่านจาก environment variable (ตั้งใน /etc/chillsip.env บน Pi)"""
 
+from __future__ import annotations
+
 import os
 from pathlib import Path
 

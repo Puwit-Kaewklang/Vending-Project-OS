@@ -11,12 +11,13 @@ from urllib.parse import quote
 
 from flask import Flask, abort, redirect, request, send_from_directory
 
-from . import auth, db, images
+from . import db
+from .core import auth, images
 from .config import load_config
 from .errors import register_error_handlers
-from .events import log_event
-from .lock import make_lock
-from .promptpay import build_payload
+from .core.events import log_event
+from .hardware.lock import make_lock
+from .core.promptpay import build_payload
 from .timeutil import utcnow
 
 
@@ -55,7 +56,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     app.extensions["lock"] = _make_door(app)
 
-    from . import api_admin, api_kiosk
+    from .api import admin as api_admin, kiosk as api_kiosk
 
     app.register_blueprint(api_kiosk.bp)
     app.register_blueprint(api_admin.bp)

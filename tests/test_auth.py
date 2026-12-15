@@ -1,6 +1,6 @@
 import pytest
 
-from backend import auth
+from backend.core import auth
 
 
 def test_set_and_check_password(conn):

@@ -30,13 +30,15 @@ ChillSip คือโมเดลตู้แช่น้ำแบบลูก�
 | `frontend/` | HTML/CSS/JS ล้วน ไม่มี build step · `app.js` หน้าตู้ · `admin/` หลังบ้าน · `mock-store.js` ข้อมูลจำลอง |
 | `frontend/API.md` | **สัญญา API ระหว่างหน้าเว็บกับ backend** แก้ API แล้วต้องแก้ไฟล์นี้ด้วย |
 | `backend/__init__.py` | `create_app(config)`, เสิร์ฟไฟล์ static, บังคับล็อกอินหน้า `admin/*.html`, route `/images/<ชื่อ>` |
-| `backend/api_kiosk.py` / `api_admin.py` | API หน้าตู้ / หลังบ้าน (`/api/admin/*` ต้องล็อกอินทุกตัว ยกเว้น `/login`) |
-| `backend/orders.py` | บิล: สร้าง, หมดเวลา, ยกเลิก, `confirm_payment()` (จุดเดียวที่ตัดสต็อก + ปลดล็อก), จ่ายช้า |
-| `backend/drinks.py` / `images.py` | น้ำ, ปรับสต็อกแบบส่วนต่าง, รูปน้ำ (เก็บเป็นไฟล์) |
-| `backend/lock.py` | กลอนประตู `MockDoor` / `GpioDoor` (relay + reed switch) |
-| `backend/auth.py` | บัญชีหลังบ้าน, session cookie, กันเดารหัส |
-| `backend/promptpay.py` | สร้าง payload EMVCo + รูป QR เอง |
-| `backend/schema.sql` | ตาราง drinks, orders, order_items, settings, events, admins |
+| `backend/api/kiosk.py` / `admin.py` | API หน้าตู้ / หลังบ้าน (`/api/admin/*` ต้องล็อกอินทุกตัว ยกเว้น `/login`) |
+| `backend/core/orders.py` | บิล: สร้าง, หมดเวลา, ยกเลิก, `confirm_payment()` (จุดเดียวที่ตัดสต็อก + ปลดล็อก), จ่ายช้า |
+| `backend/core/drinks.py` / `images.py` | น้ำ, ปรับสต็อกแบบส่วนต่าง, รูปน้ำ (เก็บเป็นไฟล์) |
+| `backend/core/auth.py` | บัญชีหลังบ้าน, session cookie, กันเดารหัส |
+| `backend/core/promptpay.py` | สร้าง payload EMVCo + รูป QR เอง |
+| `backend/core/` อื่น ๆ | `settings_store.py` ค่าตั้งร้าน, `events.py` `log_event()` |
+| `backend/hardware/lock.py` | กลอนประตู `MockDoor` / `GpioDoor` (relay + reed switch, `CHILLSIP_RELAY_ACTIVE_LOW`) |
+| `backend/db/` | connection + `transaction()` (`__init__.py`), `schema.sql`: drinks, orders, order_items, settings, events, admins |
+| `backend/config.py`, `errors.py`, `timeutil.py` | ค่าตั้ง env, `ApiError`, แปลงเวลา (ใช้ร่วมทุกส่วน) |
 | `tests/` | pytest · `conftest.py` มี `FakeClock`, fixture `client` (ล็อกอินแล้ว), `anon`, `conn`, `door` |
 | `docs/superpowers/` | design (`specs/`) และแผน (`plans/`) ของแต่ละงาน |
 | `deploy/chillsip.service` | systemd บน Pi |
@@ -44,7 +46,7 @@ ChillSip คือโมเดลตู้แช่น้ำแบบลูก�
 ## กติกาของโค้ด
 
 - **ทำ test ก่อน:** เขียน test ที่ fail ก่อน แล้วค่อยแก้โค้ด ปิดงานด้วย `pytest` ผ่านทั้งหมด
-- Python ต้องรันบน Pi ได้ (Python 3.9): ทุกไฟล์ใน `backend/` ขึ้นต้นด้วย `from __future__ import annotations`
+- Python ต้องรันบน Pi ได้ (Python 3.9): ทุกไฟล์ใน `backend/` (รวมโฟลเดอร์ย่อย) ขึ้นต้นด้วย `from __future__ import annotations`
 - SQLite เปิดแบบ `isolation_level=None` เขียนหลายแถวให้ครอบด้วย `with transaction(conn):` (`BEGIN IMMEDIATE`)
 - เวลาเก็บเป็น UTC ในฐานข้อมูล ส่งออก API เป็น `+07:00` (`timeutil.py`) · ใช้ `now()` จาก `app.config["CLOCK"]` ห้ามเรียกนาฬิการะบบตรง ๆ (test ใช้นาฬิกาปลอม)
 - บิลหมดเวลาแบบ lazy: `expire_due()` ทำงานทุกครั้งที่อ่าน ไม่มี background job

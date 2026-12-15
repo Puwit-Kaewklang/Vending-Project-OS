@@ -6,10 +6,10 @@ import hmac
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
-from . import drinks, orders, settings_store
-from .db import get_db
-from .errors import ApiError
-from .promptpay import build_payload, qr_png
+from ..core import drinks, orders, settings_store
+from ..db import get_db
+from ..errors import ApiError
+from ..core.promptpay import build_payload, qr_png
 
 bp = Blueprint("kiosk", __name__, url_prefix="/api")
 

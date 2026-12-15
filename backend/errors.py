@@ -1,5 +1,7 @@
 """ข้อผิดพลาดของ API: ส่งกลับเป็น JSON {"error": "..."} เสมอ"""
 
+from __future__ import annotations
+
 from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
