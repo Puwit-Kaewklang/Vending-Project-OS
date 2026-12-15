@@ -13,7 +13,7 @@ SupplementaryGroups=gpio
 WorkingDirectory=/home/pi/Vending-Project-OS
 # ค่าตั้ง (PromptPay ID, CHILLSIP_LOCK=gpio ฯลฯ) อยู่ในไฟล์นี้ ไม่อยู่ใน git
 EnvironmentFile=-/etc/chillsip.env
-ExecStart=/home/pi/Vending-Project-OS/.venv/bin/python -m backend
+ExecStart=/opt/vending-pi/Vending-Project-OS/.venv/bin/python -m backend
 Restart=on-failure
 RestartSec=3
 
