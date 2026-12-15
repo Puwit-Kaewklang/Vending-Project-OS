@@ -8,9 +8,9 @@ Description=ChillSip self-pay fridge server
 After=network.target
 
 [Service]
-User=pi
+User=g2
 SupplementaryGroups=gpio
-WorkingDirectory=/home/pi/Vending-Project-OS
+WorkingDirectory=/opt/vending-pi/Vending-Project-OS
 # ค่าตั้ง (PromptPay ID, CHILLSIP_LOCK=gpio ฯลฯ) อยู่ในไฟล์นี้ ไม่อยู่ใน git
 EnvironmentFile=-/etc/chillsip.env
 ExecStart=/opt/vending-pi/Vending-Project-OS/.venv/bin/python -m backend
