@@ -34,3 +34,10 @@ def test_qr_png_is_png():
 def test_mask_id():
     assert mask_id("0812345678") == "xxx-xxx-5678"
     assert mask_id("1234567890123") == "xxxxxxxxx0123"
+
+
+def test_payload_rejects_wrong_length():
+    import pytest
+
+    with pytest.raises(ValueError):
+        build_payload("123456789012345", 10)  # e-wallet 15 หลัก ยังไม่รองรับ

@@ -34,6 +34,8 @@ def _digits(target: str) -> str:
 def build_payload(target: str, amount: int | None) -> str:
     """target = เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขผู้เสียภาษี 13 หลัก"""
     num = _digits(target)
+    if len(num) not in (10, 13):
+        raise ValueError("PromptPay ID must be a 10-digit phone or 13-digit ID number")
     if len(num) == 13:
         account = _tlv("02", num)
     else:

@@ -11,12 +11,15 @@ from .config import load_config
 from .errors import register_error_handlers
 from .events import log_event
 from .lock import make_lock
+from .promptpay import build_payload
 from .timeutil import utcnow
 
 
 def create_app(config: dict | None = None) -> Flask:
     cfg = load_config()
     cfg.update(config or {})
+
+    _check_promptpay(cfg)
 
     app = Flask(__name__, static_folder=None)
     app.config.update(cfg)
@@ -43,6 +46,21 @@ def create_app(config: dict | None = None) -> Flask:
     register_error_handlers(app)
     _register_static(app)
     return app
+
+
+DEMO_PROMPTPAY_ID = "0812345678"
+
+
+def _check_promptpay(cfg: dict) -> None:
+    """กันลูกค้าโอนเข้าเลขตัวอย่างบนตู้จริง"""
+    if not cfg.get("PROMPTPAY_ID"):
+        if cfg["LOCK"] != "mock":
+            raise RuntimeError("CHILLSIP_PROMPTPAY_ID is not set (put it in /etc/chillsip.env)")
+        cfg["PROMPTPAY_ID"] = DEMO_PROMPTPAY_ID
+    try:
+        build_payload(cfg["PROMPTPAY_ID"], 1)
+    except ValueError as err:
+        raise RuntimeError(f"invalid CHILLSIP_PROMPTPAY_ID: {err}") from err
 
 
 def _make_door(app: Flask):

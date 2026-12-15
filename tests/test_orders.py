@@ -251,3 +251,15 @@ def test_list_orders_shape(conn, clock):
     o = orders.list_orders(conn, clock(), "2026-12-15", "2026-12-15")[0]
     assert set(o) == {"id", "created_at", "expires_at", "paid_at", "status", "total", "items", "resolution"}
     assert o["created_at"].endswith("+07:00")
+
+
+def test_unlock_failure_still_returns_paid_and_logs(conn, clock, door):
+    def broken(reason, order_id=None):
+        raise RuntimeError("GPIO busy")
+
+    door.unlock = broken
+    o = make(conn, clock, (1, 1))
+    result = orders.confirm_payment(conn, clock(), o["id"], door, "admin")
+    assert result["status"] == "paid"
+    kinds = [r["kind"] for r in conn.execute("SELECT kind FROM events WHERE order_id = ?", (o["id"],))]
+    assert "unlock_failed" in kinds

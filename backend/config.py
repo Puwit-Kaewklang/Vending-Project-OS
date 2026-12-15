@@ -14,7 +14,8 @@ def load_config() -> dict:
     return {
         "DB_PATH": os.environ.get("CHILLSIP_DB", str(ROOT / "chillsip.db")),
         # เลข PromptPay เต็ม อยู่ที่ server เท่านั้น ห้ามส่งไปหน้าเว็บ
-        "PROMPTPAY_ID": os.environ.get("CHILLSIP_PROMPTPAY_ID", "0812345678"),
+        # ว่าง + โหมด mock → ใช้เลขตัวอย่าง; ว่าง + โหมด gpio → ไม่ยอมเปิด server
+        "PROMPTPAY_ID": os.environ.get("CHILLSIP_PROMPTPAY_ID", ""),
         # mock = ไม่มีฮาร์ดแวร์ (โน้ตบุ๊ก), gpio = Raspberry Pi จริง
         "LOCK": os.environ.get("CHILLSIP_LOCK", "mock"),
         # ว่าง = ปิดช่องทาง POST /api/orders/<id>/paid

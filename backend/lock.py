@@ -27,6 +27,8 @@ class DoorLock:
         self._opened = False  # ประตูถูกเปิดตั้งแต่ปลดล็อกครั้งล่าสุดหรือยัง
         self._order_id: int | None = None
         self._timer: threading.Timer | None = None
+        # เพิ่มทุกครั้งที่ปลดล็อก: timer / เซนเซอร์ของรอบก่อนที่ทำงานช้าไปจะล็อกรอบใหม่ไม่ได้
+        self._generation = 0
 
     # ---------- ฮาร์ดแวร์ (คลาสลูกเขียนทับ) ----------
     def _set_relay(self, energised: bool) -> None:
@@ -39,6 +41,7 @@ class DoorLock:
 
     def unlock(self, reason: str, order_id: int | None = None) -> None:
         with self._mutex:
+            self._generation += 1
             self._order_id = order_id
             self._opened = False
             self._set_relay(True)
@@ -55,6 +58,13 @@ class DoorLock:
             self._unlocked = False
             order_id = self._order_id
         self._emit("lock", reason, order_id)
+
+    def _relock(self, generation: int, reason: str) -> None:
+        """ล็อกเฉพาะเมื่อยังเป็นรอบปลดล็อกเดิม (กัน timer ของบิลก่อนล็อกประตูของบิลใหม่)"""
+        with self._mutex:
+            if generation != self._generation:
+                return
+            self.lock(reason)
 
     def close(self) -> None:
         """ปิดตอนหยุด server: ล็อกประตูและหยุด timer"""
@@ -73,14 +83,13 @@ class DoorLock:
     def _door_closed(self) -> None:
         self._emit("door_closed")
         with self._mutex:
-            should_lock = self._unlocked and self._opened
-        if should_lock:
-            self.lock("door_closed")
+            if self._unlocked and self._opened:
+                self._relock(self._generation, "door_closed")
 
     # ---------- ภายใน ----------
     def _restart_timer(self) -> None:
         self._cancel_timer()
-        self._timer = threading.Timer(self.relock_seconds, self.lock, kwargs={"reason": "timeout"})
+        self._timer = threading.Timer(self.relock_seconds, self._relock, args=(self._generation, "timeout"))
         self._timer.daemon = True
         self._timer.start()
 

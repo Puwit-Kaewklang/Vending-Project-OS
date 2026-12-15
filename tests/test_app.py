@@ -47,3 +47,20 @@ def test_to_api_is_bangkok_time():
     from backend.timeutil import to_api
 
     assert to_api("2026-12-15T09:24:00+00:00") == "2026-12-15T16:24:00+07:00"
+
+
+def test_gpio_mode_requires_promptpay_id(tmp_path, monkeypatch):
+    import pytest
+    from backend import create_app
+
+    monkeypatch.delenv("CHILLSIP_PROMPTPAY_ID", raising=False)
+    with pytest.raises(RuntimeError):
+        create_app({"DB_PATH": str(tmp_path / "x.db"), "LOCK": "gpio", "PROMPTPAY_ID": ""})
+
+
+def test_invalid_promptpay_id_rejected(tmp_path):
+    import pytest
+    from backend import create_app
+
+    with pytest.raises(RuntimeError):
+        create_app({"DB_PATH": str(tmp_path / "x.db"), "LOCK": "mock", "PROMPTPAY_ID": "12345"})

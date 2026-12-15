@@ -10,6 +10,7 @@ backend เป็นคนตัดสินว่าหมดเวลาจา
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import datetime, timedelta
 
@@ -22,6 +23,8 @@ from .timeutil import bkk_day_bounds, to_api, to_db
 STATUSES = ("pending", "paid", "cancelled", "expired", "paid_late")
 ACTIONS = ("refund", "gave_drinks")
 NOTE_MAX = 100
+
+log = logging.getLogger("chillsip")
 
 
 def _is_int(v) -> bool:
@@ -177,6 +180,15 @@ def _deduct_stock(conn: sqlite3.Connection, order_id: int, now: datetime) -> Non
         )
 
 
+def _unlock(conn: sqlite3.Connection, lock, reason: str, order_id: int, now: datetime) -> None:
+    """ปลดล็อกหลัง commit แล้ว: ถ้าฮาร์ดแวร์พัง บิลยังถูกต้อง แค่บันทึกให้เจ้าของร้านเห็น"""
+    try:
+        lock.unlock(reason, order_id)
+    except Exception as err:
+        log.exception("unlock failed for order %s", order_id)
+        log_event(conn, "unlock_failed", order_id, f"{reason}: {err}", at=now)
+
+
 # ---------- ยืนยันเงินเข้า ----------
 
 def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock, source: str) -> dict:
@@ -201,7 +213,7 @@ def confirm_payment(conn: sqlite3.Connection, now: datetime, order_id: int, lock
         log_event(conn, "payment_confirmed", order_id, f"source={source} status={new_status}", at=now)
 
     if new_status == "paid":
-        lock.unlock("paid", order_id)
+        _unlock(conn, lock, "paid", order_id, now)
     return get_order(conn, now, order_id)
 
 
@@ -229,5 +241,5 @@ def resolve_order(conn: sqlite3.Connection, now: datetime, order_id: int, action
         log_event(conn, "late_resolved", order_id, f"action={action}", at=now)
 
     if action == "gave_drinks":
-        lock.unlock("gave_drinks", order_id)
+        _unlock(conn, lock, "gave_drinks", order_id, now)
     return get_order(conn, now, order_id)

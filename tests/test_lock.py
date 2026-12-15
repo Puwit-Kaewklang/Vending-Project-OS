@@ -68,3 +68,25 @@ def test_app_door_writes_events(app, conn):
     door.lock("test")
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM events ORDER BY id")]
     assert kinds == ["unlock", "lock"]
+
+
+def test_stale_timer_does_not_relock_new_unlock():
+    # timer ของบิล A ทำงานช้าไป หลังบิล B ปลดล็อกแล้ว: ต้องไม่ล็อกประตูของ B
+    d = MockDoor(relock_seconds=5)
+    d.unlock("paid", 1)
+    stale = d._generation
+    d.unlock("paid", 2)
+    d._relock(stale, "timeout")
+    assert d.is_unlocked
+    d.close()
+
+
+def test_stale_door_close_does_not_relock_new_unlock():
+    d = MockDoor(relock_seconds=5)
+    d.unlock("paid", 1)
+    d.simulate_open()
+    stale = d._generation
+    d.unlock("paid", 2)
+    d._relock(stale, "door_closed")
+    assert d.is_unlocked
+    d.close()
