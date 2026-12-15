@@ -52,3 +52,11 @@ CREATE TABLE IF NOT EXISTS events (
     order_id  INTEGER,
     detail    TEXT    NOT NULL DEFAULT ''
 );
+
+-- บัญชีหลังบ้าน สร้างด้วย: python -m backend create-admin <ชื่อ>
+CREATE TABLE IF NOT EXISTS admins (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    username       TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash  TEXT    NOT NULL,
+    created_at     TEXT    NOT NULL
+);
