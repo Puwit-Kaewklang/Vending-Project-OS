@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChillSip — หลังบ้าน</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="admin">
+
+    <!-- เมนูซ้าย -->
+    <nav class="sidebar" aria-label="เมนูหลังบ้าน">
+      <div class="side-brand">
+        <span class="brand">ChillSip</span>
+        <span class="side-tag">หลังบ้าน</span>
+      </div>
+
+      <ul class="side-menu">
+        <li>
+          <a href="#drinks" class="side-link is-active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5c0 1-3 2.3-3 5.5v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8c0-3.2-3-4.5-3-5.5V3"/><path d="M7 14h10"/></svg>
+            <span>จัดการน้ำ</span>
+          </a>
+        </li>
+        <li>
+          <a href="#orders" class="side-link" data-soon>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>ประวัติการขาย</span>
+          </a>
+        </li>
+        <li>
+          <a href="#settings" class="side-link" data-soon>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+            <span>ตั้งค่าร้าน</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="side-foot">
+        <a href="../" target="_blank" class="side-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+          <span>ดูหน้าตู้</span>
+        </a>
+        <button type="button" class="side-reset" id="resetMock" hidden>รีเซ็ตข้อมูลจำลอง</button>
+      </div>
+    </nav>
+
+    <!-- A3 จัดการน้ำ -->
+    <main class="page" id="page-drinks">
+      <header class="page-head">
+        <div>
+          <h1 class="page-title">จัดการน้ำ</h1>
+          <p class="page-sub">แก้ไขแล้วหน้าตู้เปลี่ยนตามทันที</p>
+        </div>
+        <button type="button" class="cta-button add-button" id="addDrink">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          เพิ่มน้ำ
+        </button>
+      </header>
+
+      <div class="filter-row" id="filters" role="tablist" aria-label="กรองรายการน้ำ">
+        <button type="button" class="filter-chip is-active" data-filter="all">ทั้งหมด <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-filter="active">เปิดขาย <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-filter="inactive">ปิดขาย <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-filter="low">ใกล้หมด <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-filter="out">หมด <span class="chip-count"></span></button>
+      </div>
+
+      <div class="table-card">
+        <table class="drink-table">
+          <thead>
+            <tr>
+              <th class="col-order">ลำดับ</th>
+              <th class="col-image"><span class="sr-only">รูป</span></th>
+              <th class="col-name">ชื่อน้ำ</th>
+              <th class="col-price">ราคา</th>
+              <th class="col-stock">สต็อก</th>
+              <th class="col-active">ขาย</th>
+              <th class="col-edit"><span class="sr-only">แก้ไข</span></th>
+            </tr>
+          </thead>
+          <tbody id="drinkRows"></tbody>
+        </table>
+        <p class="table-empty" id="tableEmpty" hidden>ไม่มีน้ำในกลุ่มนี้</p>
+        <p class="table-empty" id="loadError" hidden>โหลดรายการน้ำไม่สำเร็จ</p>
+      </div>
+      <p class="order-hint" id="orderHint" hidden>จัดลำดับได้เมื่อเลือกตัวกรอง "ทั้งหมด"</p>
+    </main>
+  </div>
+
+  <!-- ฟอร์มเพิ่ม / แก้ไขน้ำ -->
+  <dialog class="modal" id="drinkDialog" aria-labelledby="dialogTitle">
+    <form method="dialog" class="modal-body" id="drinkForm" novalidate>
+      <h2 class="modal-title" id="dialogTitle">เพิ่มน้ำ</h2>
+
+      <label class="field">
+        <span class="field-label">ชื่อน้ำ</span>
+        <input type="text" name="name" maxlength="40" autocomplete="off">
+        <span class="field-error" data-for="name"></span>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">ขนาด (มล.)</span>
+          <input type="number" name="size_ml" min="1" max="9999" step="1" inputmode="numeric">
+          <span class="field-error" data-for="size_ml"></span>
+        </label>
+        <label class="field">
+          <span class="field-label">ราคา (บาท)</span>
+          <input type="number" name="price" min="1" max="999" step="1" inputmode="numeric">
+          <span class="field-error" data-for="price"></span>
+        </label>
+        <label class="field">
+          <span class="field-label">สต็อก (ขวด)</span>
+          <input type="number" name="stock" min="0" max="999" step="1" inputmode="numeric">
+          <span class="field-error" data-for="stock"></span>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="text-button" id="dialogCancel">ยกเลิก</button>
+        <button type="submit" class="solid-button" id="dialogSave">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- กล่องยืนยัน -->
+  <dialog class="modal modal-sm" id="confirmDialog" aria-labelledby="confirmTitle">
+    <form method="dialog" class="modal-body">
+      <h2 class="modal-title" id="confirmTitle"></h2>
+      <p class="modal-text" id="confirmText"></p>
+      <div class="modal-actions">
+        <button type="submit" value="cancel" class="text-button">ยกเลิก</button>
+        <button type="submit" value="ok" class="solid-button" id="confirmOk">ยืนยัน</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <template id="rowTemplate">
+    <tr>
+      <td class="col-order">
+        <div class="order-buttons">
+          <button type="button" class="icon-button" data-action="up" aria-label="เลื่อนขึ้น">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+          <button type="button" class="icon-button" data-action="down" aria-label="เลื่อนลง">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+      </td>
+      <td class="col-image"><div class="thumb"></div></td>
+      <td class="col-name">
+        <div class="name-line">
+          <span class="drink-name"></span>
+          <span class="badge" hidden></span>
+        </div>
+        <span class="drink-size"></span>
+      </td>
+      <td class="col-price"><span class="drink-price"></span></td>
+      <td class="col-stock">
+        <div class="stock-control">
+          <button type="button" class="step-button" data-action="stock-down" aria-label="ลดสต็อก">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <input type="number" class="stock-input" min="0" max="999" step="1" inputmode="numeric" aria-label="จำนวนสต็อก">
+          <button type="button" class="step-button" data-action="stock-up" aria-label="เพิ่มสต็อก">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </td>
+      <td class="col-active">
+        <button type="button" class="switch" role="switch" data-action="toggle"><span class="switch-knob"></span></button>
+      </td>
+      <td class="col-edit">
+        <button type="button" class="icon-button edit-button" data-action="edit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+        </button>
+      </td>
+    </tr>
+  </template>
+
+  <script src="../mock-store.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,362 @@
+/* =========================================================
+   ChillSip — หลังบ้าน (admin)
+   ฟอนต์ สี ปุ่ม และ toast อยู่ใน ../shared.css
+   ========================================================= */
+
+:root {
+  --side-width: clamp(220px, 18vw, 280px);
+  --row-pad: clamp(10px, 1vw, 14px);
+}
+
+body { font-size: clamp(14px, 1.1vw, 16px); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- เลย์เอาต์ ---------- */
+.admin {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ---------- เมนูซ้าย (Navy เหมือนแผงตะกร้าหน้าตู้) ---------- */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--navy);
+  color: var(--white);
+  padding: clamp(20px, 2vw, 28px) clamp(12px, 1.2vw, 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.side-brand { display: flex; flex-direction: column; gap: 2px; padding: 0 12px; }
+.side-brand .brand { font-size: clamp(24px, 2vw, 32px); }
+.side-tag { color: var(--on-navy-muted); font-size: 0.9em; }
+
+.side-menu { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 999px;
+  color: var(--on-navy-muted);
+  text-decoration: none;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+.side-link svg { width: 20px; height: 20px; flex-shrink: 0; }
+.side-link:hover { background: rgba(255, 255, 255, 0.08); color: var(--white); }
+.side-link.is-active { background: var(--royal); color: var(--white); }
+.side-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.side-reset {
+  color: var(--on-navy-muted);
+  font-size: 0.85em;
+  padding: 6px 14px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.side-reset:hover { color: var(--white); }
+
+/* ---------- หัวหน้า ---------- */
+.page { padding: var(--pad); min-width: 0; }
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: clamp(16px, 1.8vw, 26px);
+}
+
+.page-title {
+  font-size: clamp(26px, 2.6vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.page-sub { color: var(--muted); margin-top: 2px; }
+
+.add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: clamp(46px, 3.8vw, 56px);
+  font-size: clamp(15px, 1.2vw, 18px);
+  padding: 0 1.6em;
+}
+.add-button svg { width: 20px; height: 20px; stroke-width: 2.6; }
+
+/* ---------- ตัวกรอง ---------- */
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  color: var(--ink);
+  font-weight: 600;
+  transition: border-color 0.15s, background 0.15s;
+}
+.filter-chip:hover { border-color: var(--royal-hover); }
+.filter-chip.is-active { background: var(--royal); border-color: var(--royal); color: var(--white); }
+.chip-count {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--royal-soft);
+  color: var(--muted);
+  font-size: 0.85em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.filter-chip.is-active .chip-count { background: rgba(255, 255, 255, 0.22); color: var(--white); }
+
+/* ---------- ตาราง (การ์ดขาว) ---------- */
+.table-card {
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.drink-table { width: 100%; border-collapse: collapse; }
+
+.drink-table th {
+  text-align: left;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 12px var(--row-pad);
+  background: var(--royal-soft);
+  border-bottom: 1px solid var(--royal-line);
+  white-space: nowrap;
+}
+
+.drink-table td {
+  padding: var(--row-pad);
+  border-bottom: 1px solid var(--royal-line);
+  vertical-align: middle;
+}
+.drink-table tbody tr:last-child td { border-bottom: none; }
+.drink-table tbody tr { transition: background 0.15s; }
+.drink-table tbody tr:hover { background: #FAFBFF; }
+
+.col-order, .col-image, .col-active, .col-edit { width: 1%; }
+.col-price { width: 1%; white-space: nowrap; }
+.col-stock { width: 1%; }
+.col-active, .col-edit { text-align: center; }
+
+/* แถวที่ปิดขาย: จางเฉพาะข้อมูล ปุ่มสต็อก/สวิตช์/แก้ไขยังดูกดได้ตามปกติ */
+tr.is-inactive .col-image,
+tr.is-inactive .col-name,
+tr.is-inactive .col-price { opacity: 0.45; }
+
+/* น้ำที่หมด (สต็อก 0): ทั้งรูปและตัวหนังสือเป็นสีเทา ปุ่มเติมสต็อกยังกดได้ตามปกติ */
+tr.is-out .thumb { filter: grayscale(1); opacity: 0.55; }
+tr.is-out .drink-name,
+tr.is-out .drink-size,
+tr.is-out .drink-price { color: #9AA0AE; }
+tr.is-out .stock-input { color: #9AA0AE; }
+
+.order-buttons { display: flex; flex-direction: column; gap: 2px; }
+
+.icon-button {
+  width: 32px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--royal);
+  transition: background 0.15s, opacity 0.15s;
+}
+.icon-button svg { width: 18px; height: 18px; }
+.icon-button:not(:disabled):hover { background: var(--royal-soft); }
+.icon-button:disabled { opacity: 0.25; }
+
+.edit-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid var(--royal);
+  margin: 0 auto;
+}
+
+.thumb {
+  width: clamp(44px, 3.6vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--royal-soft);
+  color: var(--royal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb .bottle-icon { width: 42%; height: auto; stroke: none; }
+
+.name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drink-name { font-weight: 700; font-size: 1.05em; }
+.drink-size { color: var(--muted); font-size: 0.9em; }
+.drink-price { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.badge {
+  font-size: 0.75em;
+  font-weight: 600;
+  padding: 1px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge.is-out { background: var(--pill); color: var(--pill-text); }
+.badge.is-low { background: var(--warn-soft); color: var(--warn); }
+.badge.is-off { background: var(--royal-soft); color: var(--muted); }
+
+/* ---------- สต็อก −/+ (ขอบ Royal ทั้งคู่: เก็บ Lime ไว้ให้ปุ่มเพิ่มน้ำ) ---------- */
+.stock-control { display: flex; align-items: center; gap: 6px; }
+
+.step-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid var(--royal);
+  color: var(--royal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, opacity 0.15s;
+}
+.step-button svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.step-button:not(:disabled):hover { background: var(--royal-soft); }
+.step-button:disabled { opacity: 0.3; }
+
+.stock-input {
+  width: 3.6em;
+  height: 34px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--royal-line);
+  border-radius: 10px;
+  background: var(--white);
+  -moz-appearance: textfield;
+}
+.stock-input::-webkit-outer-spin-button,
+.stock-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stock-input:focus { outline: none; border-color: var(--royal); box-shadow: 0 0 0 3px var(--royal-line); }
+.stock-input.is-invalid { border-color: var(--error); }
+
+/* ---------- สวิตช์เปิด/ปิดขาย ---------- */
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--pill);
+  transition: background 0.15s;
+  margin: 0 auto;
+  display: block;
+}
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--white);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"] { background: var(--royal); }
+.switch[aria-checked="true"] .switch-knob { transform: translateX(20px); }
+
+.table-empty { padding: 36px; text-align: center; color: var(--muted); }
+.order-hint { margin-top: 10px; color: var(--muted); font-size: 0.9em; }
+
+/* ---------- หน้าต่างฟอร์ม ---------- */
+.modal {
+  margin: auto;
+  border: none;
+  border-radius: var(--radius-card);
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+  background: var(--white);
+  color: var(--ink);
+}
+.modal-sm { width: min(420px, calc(100vw - 32px)); }
+.modal::backdrop { background: rgba(11, 15, 20, 0.45); }
+
+.modal-body { padding: clamp(20px, 2.2vw, 30px); display: flex; flex-direction: column; gap: 14px; }
+.modal-title { font-size: clamp(20px, 1.8vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
+.modal-text { color: var(--muted); }
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.field-label { font-weight: 600; font-size: 0.9em; }
+.field input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--royal-line);
+  border-radius: 12px;
+  background: var(--white);
+}
+.field input:focus { outline: none; border-color: var(--royal); box-shadow: 0 0 0 3px var(--royal-line); }
+.field input.is-invalid { border-color: var(--error); }
+.field-error { min-height: 1.2em; color: var(--error); font-size: 0.82em; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.modal-actions .text-button,
+.solid-button {
+  height: 46px;
+  font-size: 1em;
+  border-radius: 999px;
+  padding: 0 1.6em;
+  font-weight: 700;
+}
+.solid-button { background: var(--royal); color: var(--white); transition: background 0.15s; }
+.solid-button:hover { background: var(--royal-press); }
+.solid-button.is-danger { background: var(--error); }
+.solid-button.is-danger:hover { background: #A11F25; }
+
+/* =========================================================
+   จอแคบกว่า 1024px: เมนูซ้ายเหลือแค่ไอคอน, ซ่อนคอลัมน์ลำดับ
+   ========================================================= */
+@media (max-width: 1023px) {
+  :root { --side-width: 72px; --row-pad: 8px; }
+
+  .sidebar { padding: 18px 10px; align-items: center; }
+  .side-brand .brand { font-size: 0; }
+  .side-brand .brand::first-letter { font-size: 26px; }
+  .side-tag,
+  .side-link span,
+  .side-reset { display: none; }
+  .side-link { justify-content: center; padding: 12px; }
+
+  .col-order { display: none; }
+  .order-hint { display: none !important; }
+  .step-button { width: 30px; height: 30px; }
+  .stock-input { width: 3em; }
+  .field-row { grid-template-columns: 1fr 1fr; }
+}

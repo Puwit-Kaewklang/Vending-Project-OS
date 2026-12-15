@@ -4,10 +4,9 @@
    ========================================================= */
 
 // ---------- ตั้งค่า ----------
-// USE_MOCK = true  → ใช้ข้อมูลจำลอง ไม่ต้องมี backend
+// USE_MOCK = true  → ใช้ข้อมูลจำลองใน mock-store.js (ใช้ร่วมกับหน้า admin) ไม่ต้องมี backend
 // USE_MOCK = false → เรียก API ของ Flask (ดูส่วน "API" ด้านล่าง)
 const USE_MOCK = true;
-const DRINKS_URL = USE_MOCK ? "drinks.json" : "/api/drinks";
 
 const MAX_ITEMS = 10;              // ขวดสูงสุดต่อคำสั่งซื้อ
 const PAYMENT_TIMEOUT_S = 5 * 60;  // เวลาชำระเงิน 5 นาที
@@ -84,7 +83,7 @@ async function apiCreateOrder(items) {
       qr_url: null,
       expiresAt: Date.now() + PAYMENT_TIMEOUT_S * 1000,
     };
-    mock.orders.set(id, { status: "pending", order });
+    mock.orders.set(id, { status: "pending", order, items, stockDeducted: false });
     return order;
   }
   const res = await fetch("/api/orders", {
@@ -101,6 +100,16 @@ async function apiGetOrderStatus(id) {
   if (USE_MOCK) {
     const m = mock.orders.get(id);
     if (m.status === "pending" && Date.now() >= m.order.expiresAt) m.status = "expired";
+    if (m.status === "paid" && !m.stockDeducted) {
+      // จำลองสิ่งที่ backend ทำเมื่อเงินเข้า: ตัดสต็อก
+      m.stockDeducted = true;
+      const all = await MockStore.getDrinks();
+      for (const { drink_id, quantity } of m.items) {
+        const d = all.find((x) => x.id === drink_id);
+        if (d) d.stock = Math.max(0, d.stock - quantity);
+      }
+      MockStore.saveDrinks(all);
+    }
     return m.status;
   }
   const res = await fetch(`/api/orders/${id}`, { cache: "no-store" });
@@ -170,11 +179,21 @@ function backToStart() {
 /* =========================================================
    ① เลือกน้ำ
    ========================================================= */
+async function apiListDrinks() {
+  if (USE_MOCK) return MockStore.getDrinks();
+  const res = await fetch("/api/drinks", { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 async function loadDrinks() {
   try {
-    const res = await fetch(DRINKS_URL, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    drinks = await res.json();
+    const all = await apiListDrinks();
+    // แสดงเฉพาะน้ำที่เปิดขาย เรียงตามลำดับที่ตั้งในหลังบ้าน
+    drinks = all
+      .filter((d) => d.is_active !== false)
+      .sort((a, b) => (a.sort_order ?? a.id) - (b.sort_order ?? b.id));
+    pruneCart();
     $("loadError").hidden = true;
     renderCards();
     render();
@@ -183,6 +202,21 @@ async function loadDrinks() {
     $("loadError").hidden = false;
   }
 }
+
+// ข้อมูลน้ำเปลี่ยน (เช่น เจ้าของร้านแก้ในหลังบ้าน): ตัดของในตะกร้าที่เกินสต็อกหรือถูกปิดขายออก
+function pruneCart() {
+  for (const [id, qty] of cart) {
+    const d = findDrink(id);
+    if (!d || d.stock <= 0) cart.delete(id);
+    else if (qty > d.stock) cart.set(id, d.stock);
+  }
+}
+
+// โหมดจำลอง: หน้า admin แก้ข้อมูลในแท็บอื่น → หน้าตู้โหลดใหม่ทันทีถ้าอยู่หน้าเลือกน้ำ
+// (หน้าอื่นจะได้ข้อมูลใหม่ตอนกลับหน้าแรกอยู่แล้ว)
+window.addEventListener("storage", (e) => {
+  if (USE_MOCK && e.key === MockStore.KEY && view === "select") loadDrinks();
+});
 
 function renderCards() {
   grid.innerHTML = "";

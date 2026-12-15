@@ -1,72 +1,19 @@
 /* =========================================================
-   ChillSip — หน้าเลือกน้ำ
-   แบบอ้างอิง: Lovable (screenshot-spark-replica-6981)
+   ChillSip — หน้าตู้ลูกค้า
+   ฟอนต์ สี ปุ่ม และ toast อยู่ใน shared.css
    ========================================================= */
 
-@font-face {
-  font-family: "Noto Sans Thai";
-  src: url("fonts/NotoSansThai-Variable.ttf") format("truetype");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 :root {
-  /* ชุดสี */
-  --ink: #0B0F14;
-  --navy: #0B1A5C;
-  --royal: #2F5BFF;
-  --lime: #D4F53C;
-  --white: #FFFFFF;
-
-  /* สีย่อยที่ได้จากชุดสี */
-  --royal-soft: #F3F5FF;          /* พื้นหน้า, พื้นรูปสินค้า */
-  --royal-line: #E0E6FF;          /* ขอบการ์ดปกติ (ฟ้าอ่อน ไม่ใช่เขียว) */
-  --royal-hover: #A9BCFF;         /* ขอบการ์ดตอนชี้เมาส์ */
-  --lime-edge: #A8C41E;           /* ขอบปุ่ม Lime บนพื้นขาว */
-  --lime-hover: #C6E62E;
-  --muted: #5A6172;               /* ตัวหนังสือรองบนพื้นสว่าง */
-  --pill: #DCE0EE;                /* ป้าย "หมด" */
-  --pill-text: #3E4452;
-  --on-navy-muted: rgba(255, 255, 255, 0.68);
-  --on-navy-line: rgba(255, 255, 255, 0.18);
-  --error-on-navy: #FFC9CB;
-
-  /* ขนาด */
-  --radius-card: 18px;
-  --radius-image: 12px;
   --cart-width: clamp(260px, 26vw, 400px);
-  --pad: clamp(20px, 3vw, 44px);
   --qty-size: clamp(36px, 3.7vw, 50px);
 }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-[hidden] { display: none !important; }
-
-html, body { height: 100%; }
-
 body {
-  font-family: "Noto Sans Thai", sans-serif;
-  background: var(--royal-soft);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
   /* ตู้ kiosk: ห้ามเลือกข้อความ / ลากรูป */
   user-select: none;
   -webkit-user-select: none;
   overflow: hidden;
 }
-
-img, svg { display: block; -webkit-user-drag: none; }
-
-button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-button:disabled { cursor: not-allowed; }
-button:focus { outline: none; }
-button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
 
 /* ---------- เลย์เอาต์หลัก ---------- */
 .kiosk {
@@ -86,13 +33,6 @@ button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
   align-items: baseline;
   gap: 16px;
   margin-bottom: clamp(18px, 2.4vw, 36px);
-}
-
-.brand {
-  font-size: clamp(28px, 3.2vw, 52px);
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 1.1;
 }
 
 .catalog-note {
@@ -226,11 +166,12 @@ button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
 }
 .drink-card.is-selected .quantity-value { color: var(--royal); }
 
-/* สินค้าหมด */
-.drink-card.is-sold-out { background: rgba(255, 255, 255, 0.55); }
-.drink-card.is-sold-out .drink-image,
+/* สินค้าหมด: ทั้งการ์ดเป็นสีเทา (รูป ชื่อ ขนาด ราคา) */
+.drink-card.is-sold-out { background: #F1F2F4; border-color: #E2E4E8; }
+.drink-card.is-sold-out .drink-image { filter: grayscale(1); opacity: 0.5; }
 .drink-card.is-sold-out .drink-name,
-.drink-card.is-sold-out .drink-price-line { opacity: 0.45; }
+.drink-card.is-sold-out .drink-price-line,
+.drink-card.is-sold-out .drink-price-line * { color: #9AA0AE; }
 .drink-card.is-sold-out .quantity-controls { visibility: hidden; }
 
 /* ---------- ตะกร้า (จอกว้าง) ---------- */
@@ -347,25 +288,9 @@ button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
 .clear-button:not(:disabled):hover { color: var(--white); }
 .clear-button:disabled { opacity: 0.4; }
 
-/* ---------- แจ้งเตือนชั่วคราว ---------- */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 32px;
-  transform: translateX(-50%);
-  background: var(--navy);
-  color: var(--lime);
-  padding: 12px 24px;
-  border-radius: 999px;
-  font-size: clamp(14px, 1.4vw, 19px);
-  font-weight: 600;
-  z-index: 30;
-}
-
 /* =========================================================
-   หน้า ②–④ (โครงร่วม)
+   หน้า ②–⑦ (โครงร่วม)
    ========================================================= */
-:root { --warn: #B45309; --error: #C0262D; }
 
 .screen {
   height: 100vh;
@@ -398,26 +323,6 @@ button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
   color: var(--muted);
   font-size: clamp(14px, 1.4vw, 20px);
 }
-
-/* ปุ่มของหน้า ②–④ */
-.cta-button,
-.outline-button,
-.text-button {
-  height: clamp(52px, 5.2vw, 70px);
-  border-radius: 999px;
-  font-size: clamp(16px, 1.6vw, 22px);
-  font-weight: 700;
-  padding: 0 2em;
-  transition: background 0.15s, color 0.15s, opacity 0.15s;
-}
-.cta-button { background: var(--lime); color: var(--ink); font-weight: 800; }
-.cta-button:not(:disabled):hover { background: var(--lime-hover); }
-.outline-button { background: var(--white); color: var(--royal); border: 1.5px solid var(--royal); }
-.outline-button:not(:disabled):hover { background: var(--royal-soft); }
-.text-button { color: var(--muted); padding: 0 1.2em; }
-.text-button:not(:disabled):hover { color: var(--ink); }
-.cta-button:disabled,
-.outline-button:disabled { opacity: 0.5; }
 
 .action-row {
   display: flex;
