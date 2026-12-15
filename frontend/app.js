@@ -19,6 +19,9 @@ const EXPIRED_RETURN_S = 10;       // ⑤ หมดเวลา  กลับห
 const CANCELLED_RETURN_S = 5;      // ⑥ ยกเลิก   กลับหน้าแรกเองใน 5 วินาที
 const IDLE_RESET_MS = 60 * 1000;   // ไม่มีคนใช้ 60 วินาที → เริ่มใหม่
 const TOAST_MS = 2500;
+const RETRY_MS = 15 * 1000;        // ตู้ยังไม่พร้อม (โหลดรายการน้ำไม่ได้) → ลองใหม่ทุก 15 วินาที
+// ค่าตั้งร้านล่าสุดที่โหลดสำเร็จ เก็บไว้ในเครื่อง ใช้ตอน server ล่ม (ชื่อร้าน + ช่องทางติดต่อยังขึ้น)
+const SETTINGS_CACHE_KEY = "chillsip.kiosk.lastSettings.v1";
 
 // ---------- สถานะ ----------
 let drinks = [];          // [{ id, name, size_ml, price, image_url, stock }]
@@ -30,6 +33,7 @@ let pollTimer = null;
 let returnTimer = null;
 let idleTimer = null;
 let toastTimer = null;
+let retryTimer = null;
 
 // ---------- อ้างอิง element ----------
 const $ = (id) => document.getElementById(id);
@@ -69,10 +73,12 @@ const baht = (n) => `${Math.round(n)} บาท`;
                                  ตอบ error ใด ๆ (เช่น ของไม่พอ, server ขัดข้อง) → หน้า ⑦
      GET  /api/orders/<id>       ตอบ:  { id, status }  status = pending | paid | expired | cancelled
      POST /api/orders/<id>/cancel
-     GET  /api/settings          ตอบ:  { shop_name, max_items, payment_timeout_min }
+     GET  /api/settings          ตอบ:  { shop_name, max_items, payment_timeout_min,
+                                         contact_text, line_id, line_qr }
                                  (ค่าที่หน้าตู้ใช้ ตั้งในหลังบ้านหน้า A6; ไม่ต้องมี PromptPay ID)
+                                 line_qr = รูป QR เพิ่มเพื่อน LINE (data URL หรือ URL ของรูป) หรือ null
    ========================================================= */
-const mock = { seq: 1000, orders: new Map(), failNext: false };
+const mock = { orders: new Map(), failNext: false };
 
 async function apiCreateOrder(items) {
   if (USE_MOCK) {
@@ -80,7 +86,7 @@ async function apiCreateOrder(items) {
       mock.failNext = false;
       throw new Error("MOCK_SERVER_ERROR");
     }
-    const id = ++mock.seq;
+    const id = await MockStore.nextOrderId();
     const order = {
       id,
       total: Math.round(totalPrice()),
@@ -88,6 +94,20 @@ async function apiCreateOrder(items) {
       expiresAt: Date.now() + paymentTimeoutS * 1000,
     };
     mock.orders.set(id, { status: "pending", order, items, stockDeducted: false });
+    // เก็บลงประวัติการขาย (หน้า A4) เหมือนที่ backend บันทึกลงฐานข้อมูล
+    await MockStore.saveOrder({
+      id,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(order.expiresAt).toISOString(),
+      paid_at: null,
+      status: "pending",
+      total: order.total,
+      items: items.map(({ drink_id, quantity }) => {
+        const d = findDrink(drink_id);
+        return { drink_id, name: d.name, price: d.price, quantity };
+      }),
+      resolution: null,
+    });
     return order;
   }
   const res = await fetch("/api/orders", {
@@ -103,7 +123,15 @@ async function apiCreateOrder(items) {
 async function apiGetOrderStatus(id) {
   if (USE_MOCK) {
     const m = mock.orders.get(id);
+    const before = m.status;
     if (m.status === "pending" && Date.now() >= m.order.expiresAt) m.status = "expired";
+    if (m.status !== before || (m.status === "paid" && !m.stockDeducted)) {
+      await MockStore.saveOrder({
+        id,
+        status: m.status,
+        paid_at: m.status === "paid" ? new Date().toISOString() : null,
+      });
+    }
     if (m.status === "paid" && !m.stockDeducted) {
       // จำลองสิ่งที่ backend ทำเมื่อเงินเข้า: ตัดสต็อก
       m.stockDeducted = true;
@@ -124,6 +152,7 @@ async function apiGetOrderStatus(id) {
 async function apiCancelOrder(id) {
   if (USE_MOCK) {
     mock.orders.get(id).status = "cancelled";
+    await MockStore.saveOrder({ id, status: "cancelled" });
     return;
   }
   await fetch(`/api/orders/${id}/cancel`, { method: "POST" });
@@ -197,20 +226,85 @@ async function apiGetSettings() {
   return res.json();
 }
 
-// ค่าตั้งร้าน: โหลดไม่ได้ก็ใช้ค่าเดิมต่อ ไม่ให้ตู้หยุดขาย
+// ค่าตั้งร้าน: โหลดไม่ได้ก็ใช้ค่าที่จำไว้ล่าสุด (หรือค่าเดิม) ต่อ ไม่ให้ตู้หยุดขาย
 async function loadSettings() {
+  let s = null;
   try {
-    const s = await apiGetSettings();
+    s = await apiGetSettings();
+    try {
+      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(s));
+    } catch { /* เครื่องเก็บไม่ได้ก็ไม่เป็นไร */ }
+  } catch (err) {
+    console.error("โหลดค่าตั้งร้านไม่สำเร็จ ใช้ค่าที่จำไว้:", err);
+    try {
+      s = JSON.parse(localStorage.getItem(SETTINGS_CACHE_KEY));
+    } catch { s = null; }
+  }
+  if (s) {
     shopName = s.shop_name || shopName;
     maxItems = s.max_items || maxItems;
     paymentTimeoutS = (s.payment_timeout_min || paymentTimeoutS / 60) * 60;
-  } catch (err) {
-    console.error("โหลดค่าตั้งร้านไม่สำเร็จ ใช้ค่าเดิม:", err);
+    renderContact(s);
   }
   document.title = shopName;
   document.querySelectorAll(".brand").forEach((el) => (el.textContent = shopName));
   $("catalogNote").textContent = `เลือกได้สูงสุด ${maxItems} ขวดต่อครั้ง`;
   limitNote.textContent = `ครบ ${maxItems} ขวดแล้ว`;
+}
+
+// ช่องทางติดต่อร้าน (ตั้งในหลังบ้าน A6): แสดงท้ายหัวหน้าเลือกน้ำ + หน้า ⑤ หมดเวลา + ⑦ ผิดพลาด
+// ยังไม่ได้ตั้ง → ใช้ข้อความเดิม "กรุณาติดต่อเจ้าของร้าน"
+function renderContact(s) {
+  const text = (s.contact_text || "").trim();
+  const lineId = (s.line_id || "").trim();
+  const qr = s.line_qr || "";
+  const has = Boolean(text || lineId || qr);
+  const lineLabel = lineId ? (lineId.startsWith("@") ? `LINE: ${lineId}` : `LINE ID: ${lineId}`) : "";
+
+  document.querySelectorAll("[data-contact-lead]").forEach((p) => {
+    p.dataset.contactDefault ??= p.textContent;
+    p.textContent = has ? p.dataset.contactLead : p.dataset.contactDefault;
+  });
+
+  document.querySelectorAll(".contact-box").forEach((box) => {
+    box.hidden = !has;
+    box.replaceChildren();
+    if (!has) return;
+    if (qr) {
+      const img = document.createElement("img");
+      img.className = "contact-qr";
+      img.src = qr;
+      img.alt = "QR เพิ่มเพื่อน LINE ของร้าน";
+      img.draggable = false;
+      img.onerror = () => img.remove();
+      box.append(img);
+    }
+    const info = document.createElement("div");
+    info.className = "contact-info";
+    if (text) {
+      const t = document.createElement("span");
+      t.className = "contact-text";
+      t.textContent = text;
+      info.append(t);
+    }
+    if (lineLabel) {
+      const l = document.createElement("strong");
+      l.className = "contact-line";
+      l.textContent = lineLabel;
+      info.append(l);
+    }
+    if (qr) {
+      const hint = document.createElement("span");
+      hint.className = "contact-hint";
+      hint.textContent = "สแกน QR เพื่อเพิ่มเพื่อน";
+      info.append(hint);
+    }
+    box.append(info);
+  });
+
+  const help = $("catalogHelp");
+  help.hidden = !(lineLabel || text);
+  help.textContent = lineLabel ? `มีปัญหา ติดต่อร้าน ${lineLabel}` : `มีปัญหา: ${text}`;
 }
 
 async function loadDrinks() {
@@ -222,12 +316,35 @@ async function loadDrinks() {
       .filter((d) => d.is_active !== false)
       .sort((a, b) => (a.sort_order ?? a.id) - (b.sort_order ?? b.id));
     pruneCart();
-    $("loadError").hidden = true;
+    setOffline(false);
     renderCards();
     render();
   } catch (err) {
     console.error("โหลดรายการน้ำไม่สำเร็จ:", err);
-    $("loadError").hidden = false;
+    setOffline(true);
+  }
+}
+
+// ตู้ยังไม่พร้อม: ซ่อนการ์ดน้ำ ล้างตะกร้า ปิดตะกร้า แล้วลองโหลดใหม่เองเรื่อย ๆ จนสำเร็จ
+function setOffline(on) {
+  const kiosk = document.querySelector(".kiosk");
+  kiosk.classList.toggle("is-offline", on);
+  $("loadError").hidden = !on;
+  document.querySelector(".cart").inert = on;
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  if (on) {
+    drinks = [];
+    cart.clear();
+    grid.replaceChildren();
+    payMessage.textContent = "";
+    render();
+    cartEmpty.textContent = "ยังไม่พร้อมใช้งาน";
+    retryTimer = setTimeout(() => {
+      if (view === "select") loadDrinks();
+    }, RETRY_MS);
+  } else {
+    cartEmpty.textContent = "ยังไม่ได้เลือกน้ำ";
   }
 }
 

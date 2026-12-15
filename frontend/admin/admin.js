@@ -119,6 +119,8 @@ const FILTERS = {
 };
 
 function render() {
+  refreshStockBadge(drinks, lowStock); // ตัวเลขที่เมนู "จัดการน้ำ"
+
   // ตัวเลขบนป้ายตัวกรอง
   document.querySelectorAll(".filter-chip").forEach((chip) => {
     const f = chip.dataset.filter;

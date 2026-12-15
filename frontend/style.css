@@ -40,11 +40,69 @@ body {
   color: var(--muted);
 }
 
-.load-error {
-  margin-top: 40px;
-  text-align: center;
-  color: var(--muted);
+.catalog-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; min-width: 0; }
+.catalog-help { font-size: clamp(12px, 1.1vw, 15px); color: var(--royal); font-weight: 600; }
+
+/* ช่องทางติดต่อร้าน บนหน้า ⑤ หมดเวลา และ ⑦ ผิดพลาด */
+.contact-box {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.4vw, 20px);
+  padding: clamp(10px, 1.2vw, 16px) clamp(14px, 1.6vw, 22px);
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  text-align: left;
+  max-width: min(560px, 100%);
 }
+.contact-box[hidden] { display: none; }
+.contact-qr {
+  width: clamp(96px, 11vw, 160px);
+  height: clamp(96px, 11vw, 160px);
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--white);
+  flex-shrink: 0;
+}
+.contact-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.contact-text { font-size: clamp(14px, 1.3vw, 19px); }
+.contact-line { font-size: clamp(18px, 1.9vw, 28px); font-weight: 800; color: var(--royal); overflow-wrap: anywhere; }
+.contact-hint { font-size: clamp(12px, 1.05vw, 15px); color: var(--muted); }
+
+/* ---------- ตู้ยังไม่พร้อม (โหลดรายการน้ำไม่สำเร็จ) ---------- */
+.offline {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.3vw, 18px);
+  text-align: center;
+  padding: clamp(12px, 2vw, 32px) 0;
+}
+.offline[hidden] { display: none; }
+.offline .screen-title { font-size: clamp(24px, 2.6vw, 40px); }
+.offline .status-lead { font-size: clamp(16px, 1.7vw, 26px); }
+.retry-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: clamp(12px, 1.1vw, 15px);
+}
+.retry-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--royal);
+  animation: retry-pulse 1.2s ease-in-out infinite;
+}
+@keyframes retry-pulse { 50% { opacity: 0.25; } }
+
+/* ตอนตู้ไม่พร้อม: ซ่อนการ์ดน้ำ ตะกร้าจางและกดไม่ได้ หน้าไม่พร้อมเต็มพื้นที่ที่เหลือ */
+.kiosk.is-offline .catalog { display: flex; flex-direction: column; }
+.kiosk.is-offline .drink-grid { display: none; }
+.kiosk.is-offline .cart { opacity: 0.45; pointer-events: none; }
 
 /* ---------- การ์ดน้ำ ---------- */
 .drink-grid {

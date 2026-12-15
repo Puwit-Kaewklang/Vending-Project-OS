@@ -25,10 +25,16 @@ async function request(method, url, body) {
 /* =========================================================
    API ตั้งค่าร้าน (A6) — ใช้ทั้งหน้าตั้งค่าและหน้าจัดการน้ำ (เกณฑ์ใกล้หมด)
      GET /api/admin/settings  ตอบ: { shop_name, payment_timeout_min, max_items,
-                                     low_stock_threshold, promptpay_masked }
+                                     low_stock_threshold, promptpay_masked,
+                                     contact_text, line_id, line_qr }
                               promptpay_masked = PromptPay ID แบบปิดบางส่วน เช่น "xxx-xxx-1234"
                               (ห้ามส่งเลขเต็มมาที่หน้าเว็บ)
-     PUT /api/admin/settings  body: { shop_name, payment_timeout_min, max_items, low_stock_threshold }
+                              contact_text = ข้อความติดต่อ (≤ 80 ตัว), line_id = LINE ID (≤ 21 ตัว)
+                              line_qr = รูป QR เพิ่มเพื่อน LINE แบบ data URL "data:image/png;base64,..."
+                                        (ย่อเหลือด้านยาว ≤ 360px แล้ว) หรือ null
+     PUT /api/admin/settings  body: { shop_name, payment_timeout_min, max_items, low_stock_threshold,
+                                      contact_text, line_id, line_qr? }
+                              line_qr: ไม่ส่ง = ไม่เปลี่ยนรูป, null = ลบรูป, data URL = รูปใหม่
                               ตอบ: ค่าทั้งหมดหลังบันทึก (รูปแบบเดียวกับ GET)
                               ยังไม่รับ PromptPay ID จนกว่าจะมีระบบเข้าสู่ระบบ (A1)
    ========================================================= */
@@ -65,6 +71,69 @@ function confirmAction(title, text, okLabel) {
   });
 }
 
+/* ---------- ตัวเลขเตือนที่เมนู (ทุกหน้า) ---------- */
+function setSideCount(href, count, title) {
+  const link = document.querySelector(`.side-link[href="${href}"]`);
+  if (!link) return;
+  let badge = link.querySelector(".side-count");
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = "side-count";
+    link.append(badge);
+  }
+  badge.hidden = count === 0;
+  badge.textContent = count;
+  badge.title = title;
+}
+
+/* เมนู "ประวัติการขาย": บิลจ่ายช้ารอจัดการ
+   ส่ง count มาได้ถ้ารู้อยู่แล้ว ไม่ส่งจะถาม API เอง
+   (API: GET /api/admin/orders?status=paid_late&unresolved=1 ดูใน orders.js) */
+async function refreshLateBadge(count) {
+  if (count === undefined) {
+    try {
+      const late = USE_MOCK
+        ? (await MockStore.getOrders()).filter((o) => o.status === "paid_late" && !o.resolution)
+        : await request("GET", "/api/admin/orders?status=paid_late&unresolved=1");
+      count = late.length;
+    } catch {
+      return; // โหลดไม่ได้ก็ไม่แสดงตัวเลข
+    }
+  }
+  setSideCount("orders.html", count, `บิลจ่ายช้ารอจัดการ ${count} บิล`);
+}
+
+/* เมนู "จัดการน้ำ": น้ำที่หมด + ใกล้หมด (นับเฉพาะน้ำที่เปิดขาย)
+   ส่ง drinks + lowStock มาได้ถ้ามีอยู่แล้ว ไม่ส่งจะถาม API เอง
+   (API: GET /api/admin/drinks ดูใน admin.js, GET /api/admin/settings) */
+async function refreshStockBadge(drinks, lowStock) {
+  if (drinks === undefined) {
+    try {
+      const settings = await apiGetSettings();
+      lowStock = settings.low_stock_threshold;
+      drinks = USE_MOCK ? await MockStore.getDrinks() : await request("GET", "/api/admin/drinks");
+    } catch {
+      return;
+    }
+  }
+  const active = drinks.filter((d) => d.is_active);
+  const out = active.filter((d) => d.stock === 0).length;
+  const low = active.filter((d) => d.stock > 0 && d.stock <= lowStock).length;
+  setSideCount("./", out + low, `หมด ${out} · ใกล้หมด ${low}`);
+}
+
+if (!document.getElementById("page-orders")) refreshLateBadge();
+if (!document.getElementById("page-drinks")) refreshStockBadge();
+
+// โหมดจำลอง: หน้าตู้ขายน้ำ / แท็บอื่นแก้ข้อมูล → อัปเดตตัวเลขที่เมนู
+// (หน้าจัดการน้ำ / ประวัติการขาย อัปเดตตัวเลขของตัวเองตอน render อยู่แล้ว)
+if (USE_MOCK) {
+  window.addEventListener("storage", (e) => {
+    if (e.key === MockStore.ORDERS_KEY && !document.getElementById("page-orders")) refreshLateBadge();
+    if ((e.key === MockStore.KEY || e.key === MockStore.SETTINGS_KEY) && !document.getElementById("page-drinks")) refreshStockBadge();
+  });
+}
+
 /* ---------- เมนูที่ยังไม่ได้ทำ ---------- */
 document.querySelectorAll("[data-soon]").forEach((a) =>
   a.addEventListener("click", (e) => {
@@ -87,6 +156,8 @@ if (USE_MOCK) {
     if (!ok) return;
     await MockStore.reset();
     if (window.onMockReset) await window.onMockReset();
+    if (!document.getElementById("page-orders")) refreshLateBadge();
+    if (!document.getElementById("page-drinks")) refreshStockBadge();
     showToast("รีเซ็ตข้อมูลจำลองแล้ว");
   });
 }

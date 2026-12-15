@@ -15,11 +15,29 @@
     <main class="catalog" aria-label="รายการเครื่องดื่ม">
       <header class="catalog-header">
         <h1 class="brand">ChillSip</h1>
-        <p class="catalog-note" id="catalogNote">เลือกได้สูงสุด 10 ขวดต่อครั้ง</p>
+        <div class="catalog-meta">
+          <p class="catalog-note" id="catalogNote">เลือกได้สูงสุด 10 ขวดต่อครั้ง</p>
+          <p class="catalog-help" id="catalogHelp" hidden></p>
+        </div>
       </header>
 
       <div class="drink-grid" id="drinkGrid"></div>
-      <p class="load-error" id="loadError" hidden>โหลดรายการน้ำไม่สำเร็จ กรุณาเรียกพนักงาน</p>
+      <!-- ตู้ยังไม่พร้อม: โหลดรายการน้ำไม่สำเร็จ (เช่น server ยังไม่ขึ้น) ลองใหม่เองทุก 15 วินาที -->
+      <div class="offline" id="loadError" role="status" hidden>
+        <div class="status-icon is-warn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3v4M15 3v4"/>
+            <path d="M6 7h12v4a6 6 0 0 1-12 0z"/>
+            <path d="M12 17v4"/>
+            <path d="M3 3l18 18"/>
+          </svg>
+        </div>
+        <h2 class="screen-title">ตู้ยังไม่พร้อมใช้งาน</h2>
+        <p class="status-lead">ยังไม่มีการเรียกเก็บเงิน</p>
+        <p class="screen-sub" data-contact-lead="ระบบกำลังลองเชื่อมต่อใหม่ หากรอนานแล้วยังไม่ได้ ติดต่อร้าน">ระบบกำลังลองเชื่อมต่อใหม่ กรุณารอสักครู่</p>
+        <div class="contact-box" hidden></div>
+        <p class="retry-note"><span class="retry-dot" aria-hidden="true"></span>กำลังลองใหม่… (ทุก 15 วินาที)</p>
+      </div>
     </main>
 
     <!-- ขวา: ตะกร้า (จอ ≥ 1024px) / แถบล่าง (จอ < 1024px) -->
@@ -125,7 +143,8 @@
       </div>
       <h1 class="screen-title">หมดเวลาชำระเงิน</h1>
       <p class="status-lead">คำสั่งซื้อนี้ถูกยกเลิกแล้ว ประตูจะไม่ปลดล็อก</p>
-      <p class="screen-sub">หากโอนเงินไปแล้ว กรุณาติดต่อเจ้าของร้าน</p>
+      <p class="screen-sub" data-contact-lead="หากโอนเงินไปแล้ว ติดต่อร้านพร้อมสลิป ร้านจะโอนคืนให้">หากโอนเงินไปแล้ว กรุณาติดต่อเจ้าของร้าน</p>
+      <div class="contact-box" hidden></div>
       <button type="button" class="cta-button home-button">กลับหน้าแรก</button>
       <p class="countdown-note">กลับหน้าแรกอัตโนมัติใน <strong class="countdown">10</strong> วินาที</p>
     </div>
@@ -158,7 +177,8 @@
       </div>
       <h1 class="screen-title">ทำรายการไม่สำเร็จ</h1>
       <p class="status-lead">ระบบขัดข้องชั่วคราว</p>
-      <p class="screen-sub">ยังไม่มีการเรียกเก็บเงิน กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ กรุณาติดต่อเจ้าของร้าน</p>
+      <p class="screen-sub" data-contact-lead="ยังไม่มีการเรียกเก็บเงิน กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ ติดต่อร้าน">ยังไม่มีการเรียกเก็บเงิน กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ กรุณาติดต่อเจ้าของร้าน</p>
+      <div class="contact-box" hidden></div>
       <button type="button" class="cta-button home-button">กลับไปเลือกน้ำ</button>
     </div>
   </section>

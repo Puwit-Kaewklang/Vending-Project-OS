@@ -3,17 +3,27 @@
    USE_MOCK, $, apiGetSettings, apiSaveSettings, showToast, confirmAction อยู่ใน common.js
    ========================================================= */
 
+const LINE_ID_RE = /^@?[A-Za-z0-9._-]{3,20}$/;
+
+// ฟิลด์ข้อความ/ตัวเลขในฟอร์ม (รูป QR จัดการแยกด้านล่าง)
 const FIELDS = {
-  shop_name:           { type: "text", max: 30 },
+  shop_name:           { type: "text", max: 30, required: "กรุณาใส่ชื่อร้าน" },
+  contact_text:        { type: "text", max: 80 },
+  line_id:             { type: "text", max: 21, pattern: LINE_ID_RE,
+                         patternMsg: "ใช้ได้เฉพาะ a–z 0–9 . _ - ยาว 3–20 ตัว (ขึ้นต้นด้วย @ ได้)" },
   payment_timeout_min: { type: "int", range: [1, 15] },
   max_items:           { type: "int", range: [1, 20] },
   low_stock_threshold: { type: "int", range: [1, 20] },
 };
 
+const QR_MAX_FILE = 5 * 1024 * 1024; // ไฟล์ต้นฉบับไม่เกิน 5 MB
+const QR_SIZE = 360;                 // ย่อรูปให้ด้านยาวสุด 360px ก่อนเก็บ
+
 const form = $("settingsForm");
 const saveButton = $("saveSettings");
 const discardButton = $("discardChanges");
-let saved = null;   // ค่าที่บันทึกอยู่ตอนนี้ (ใช้เทียบว่ามีการแก้หรือยัง)
+let saved = null;     // ค่าที่บันทึกอยู่ตอนนี้ (ใช้เทียบว่ามีการแก้หรือยัง)
+let qrDraft;          // undefined = ไม่ได้แตะรูป, null = ลบรูป, string = รูปใหม่ (data URL)
 let saving = false;
 
 /* ---------- โหลด ---------- */
@@ -32,9 +42,68 @@ async function loadSettings() {
 }
 
 function fillForm(s) {
-  for (const key of Object.keys(FIELDS)) form.elements[key].value = s[key];
+  for (const key of Object.keys(FIELDS)) form.elements[key].value = s[key] ?? "";
   $("promptpayMasked").textContent = s.promptpay_masked || "ยังไม่ได้ตั้งค่า";
+  qrDraft = undefined;
+  showQr(s.line_qr);
+  $("qrError").textContent = "";
   showErrors({}, false);
+}
+
+/* ---------- รูป QR LINE ---------- */
+const currentQr = () => (qrDraft === undefined ? saved?.line_qr ?? null : qrDraft);
+
+function showQr(src) {
+  $("qrImage").hidden = !src;
+  $("qrEmpty").hidden = Boolean(src);
+  if (src) $("qrImage").src = src;
+  else $("qrImage").removeAttribute("src");
+  $("qrRemove").hidden = !src;
+  $("qrPick").textContent = src ? "เปลี่ยนรูป" : "เลือกรูป";
+}
+
+$("qrFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = ""; // เลือกไฟล์เดิมซ้ำได้
+  if (!file) return;
+  $("qrError").textContent = "";
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    $("qrError").textContent = "ใช้ได้เฉพาะรูป PNG, JPG หรือ WebP";
+    return;
+  }
+  if (file.size > QR_MAX_FILE) {
+    $("qrError").textContent = "รูปใหญ่เกิน 5 MB";
+    return;
+  }
+  try {
+    qrDraft = await shrinkImage(file, QR_SIZE);
+    showQr(qrDraft);
+    updateDirty();
+  } catch (err) {
+    console.error("อ่านรูปไม่สำเร็จ:", err);
+    $("qrError").textContent = "เปิดรูปนี้ไม่ได้ ลองใช้รูปอื่น";
+  }
+});
+
+$("qrRemove").addEventListener("click", () => {
+  qrDraft = null;
+  showQr(null);
+  updateDirty();
+});
+
+// ย่อรูปด้วย canvas แล้วเก็บเป็น PNG (QR ต้องคมชัด จึงไม่ใช้ JPG)
+async function shrinkImage(file, maxSide) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // รูปพื้นโปร่งใสจะได้พื้นขาว สแกนง่าย
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/png");
 }
 
 /* ---------- อ่าน + ตรวจ ---------- */
@@ -46,6 +115,8 @@ function readForm() {
       ? raw.trim().replace(/\s+/g, " ")
       : raw === "" ? NaN : Number(raw);
   }
+  // LINE ID: ไม่มีช่องว่าง เก็บตามที่พิมพ์ (ถ้าลืม @ ก็ยังใช้ได้ เป็น ID บัญชีทั่วไป)
+  data.line_id = data.line_id.replace(/\s/g, "");
   return data;
 }
 
@@ -54,8 +125,9 @@ function validate(data) {
   for (const [key, f] of Object.entries(FIELDS)) {
     const v = data[key];
     if (f.type === "text") {
-      if (!v) errors[key] = "กรุณาใส่ชื่อร้าน";
+      if (!v) { if (f.required) errors[key] = f.required; }
       else if (v.length > f.max) errors[key] = `ยาวได้ไม่เกิน ${f.max} ตัวอักษร`;
+      else if (f.pattern && !f.pattern.test(v)) errors[key] = f.patternMsg;
     } else {
       const [min, max] = f.range;
       if (!(Number.isInteger(v) && v >= min && v <= max)) errors[key] = `จำนวนเต็ม ${min}–${max}`;
@@ -65,7 +137,7 @@ function validate(data) {
 }
 
 function showErrors(errors, focus = true) {
-  for (const el of form.querySelectorAll(".field-error")) {
+  for (const el of form.querySelectorAll(".field-error[data-for]")) {
     const key = el.dataset.for;
     el.textContent = errors[key] || "";
     form.elements[key].classList.toggle("is-invalid", Boolean(errors[key]));
@@ -77,7 +149,10 @@ function showErrors(errors, focus = true) {
 /* ---------- มีการแก้หรือยัง ---------- */
 function isDirty() {
   if (!saved) return false;
-  return Object.keys(FIELDS).some((key) => String(form.elements[key].value).trim() !== String(saved[key]));
+  const fieldChanged = Object.keys(FIELDS).some(
+    (key) => String(form.elements[key].value).trim() !== String(saved[key] ?? "")
+  );
+  return fieldChanged || currentQr() !== (saved.line_qr ?? null);
 }
 
 function updateDirty() {
@@ -105,6 +180,7 @@ form.addEventListener("submit", async (e) => {
   const errors = validate(data);
   showErrors(errors);
   if (Object.keys(errors).length) return;
+  if (qrDraft !== undefined) data.line_qr = qrDraft;
 
   saving = true;
   updateDirty();
@@ -112,6 +188,7 @@ form.addEventListener("submit", async (e) => {
     saved = await apiSaveSettings(data);
     fillForm(saved);
     showToast("บันทึกค่าตั้งร้านแล้ว");
+    refreshStockBadge(); // เกณฑ์ "ใกล้หมด" อาจเปลี่ยน
   } catch (err) {
     console.error("บันทึกค่าตั้งร้านไม่สำเร็จ:", err);
     showToast("บันทึกไม่สำเร็จ กรุณาลองใหม่");

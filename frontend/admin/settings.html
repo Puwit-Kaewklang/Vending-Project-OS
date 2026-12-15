@@ -25,7 +25,7 @@
           </a>
         </li>
         <li>
-          <a href="#orders" class="side-link" data-soon>
+          <a href="orders.html" class="side-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             <span>ประวัติการขาย</span>
           </a>
@@ -99,6 +99,48 @@
               <span class="field-help">ลูกค้าต้องสแกนจ่ายภายในเวลานี้ (1–15 นาที) เตือนเมื่อเหลือ 1 นาที</span>
               <span class="field-error" data-for="payment_timeout_min"></span>
             </label>
+          </section>
+
+          <!-- ช่องทางติดต่อร้าน -->
+          <section class="settings-card" aria-labelledby="secContact">
+            <h2 class="settings-title" id="secContact">ช่องทางติดต่อร้าน</h2>
+            <p class="public-warn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg>
+              ทุกอย่างในส่วนนี้แสดงบนตู้ให้ทุกคนเห็น ควรใช้ LINE ของร้าน ไม่ใช่บัญชีส่วนตัว
+            </p>
+
+            <label class="field">
+              <span class="field-label">ข้อความติดต่อ</span>
+              <input type="text" name="contact_text" maxlength="80" autocomplete="off" placeholder="ส่งสลิปหรือแจ้งปัญหาได้ที่ LINE ร้าน">
+              <span class="field-help">แสดงคู่กับ LINE ID บนตู้ ยาวไม่เกิน 80 ตัวอักษร เว้นว่างได้</span>
+              <span class="field-error" data-for="contact_text"></span>
+            </label>
+
+            <label class="field">
+              <span class="field-label">LINE ID</span>
+              <input type="text" name="line_id" maxlength="21" autocomplete="off" placeholder="@chillsip" spellcheck="false">
+              <span class="field-help">LINE Official Account ขึ้นต้นด้วย @ เว้นว่างได้</span>
+              <span class="field-error" data-for="line_id"></span>
+            </label>
+
+            <div class="field">
+              <span class="field-label">รูป QR เพิ่มเพื่อน LINE</span>
+              <div class="qr-upload">
+                <div class="qr-preview" id="qrPreview">
+                  <span class="qr-empty" id="qrEmpty">ยังไม่มีรูป</span>
+                  <img id="qrImage" alt="QR เพิ่มเพื่อน LINE ของร้าน" hidden>
+                </div>
+                <div class="qr-actions">
+                  <label class="outline-pill file-pill">
+                    <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp">
+                    <span id="qrPick">เลือกรูป</span>
+                  </label>
+                  <button type="button" class="text-button qr-remove" id="qrRemove" hidden>ลบรูป</button>
+                </div>
+              </div>
+              <span class="field-help">ในแอป LINE เปิดหน้า "เพิ่มเพื่อน" → "คิวอาร์โค้ด" แล้วบันทึกรูป ครอปให้เหลือแค่ QR ก่อนอัปโหลด (PNG / JPG / WebP ไม่เกิน 5 MB)</span>
+              <span class="field-error" id="qrError"></span>
+            </div>
           </section>
 
           <!-- ตะกร้าและสต็อก -->

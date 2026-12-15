@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChillSip — ประวัติการขาย</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="admin">
+
+    <!-- เมนูซ้าย (เหมือนทุกหน้า) -->
+    <nav class="sidebar" aria-label="เมนูหลังบ้าน">
+      <div class="side-brand">
+        <span class="brand">ChillSip</span>
+        <span class="side-tag">หลังบ้าน</span>
+      </div>
+
+      <ul class="side-menu">
+        <li>
+          <a href="./" class="side-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v3.5c0 1-3 2.3-3 5.5v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8c0-3.2-3-4.5-3-5.5V3"/><path d="M7 14h10"/></svg>
+            <span>จัดการน้ำ</span>
+          </a>
+        </li>
+        <li>
+          <a href="orders.html" class="side-link is-active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>ประวัติการขาย</span>
+          </a>
+        </li>
+        <li>
+          <a href="settings.html" class="side-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+            <span>ตั้งค่าร้าน</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="side-foot">
+        <a href="../" target="_blank" class="side-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+          <span>ดูหน้าตู้</span>
+        </a>
+        <button type="button" class="side-reset" id="resetMock" hidden>รีเซ็ตข้อมูลจำลอง</button>
+      </div>
+    </nav>
+
+    <!-- A4 ประวัติการขาย -->
+    <main class="page" id="page-orders">
+      <header class="page-head">
+        <div>
+          <h1 class="page-title">ประวัติการขาย</h1>
+          <p class="page-sub">บิลทั้งหมดจากตู้ กดที่บิลเพื่อดูรายละเอียด</p>
+        </div>
+      </header>
+
+      <!-- แจ้งเตือนบิลจ่ายช้าที่ยังไม่จัดการ (ไม่ขึ้นกับช่วงวันที่) -->
+      <div class="late-banner" id="lateBanner" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <div class="late-text">
+          <strong id="lateTitle"></strong>
+          <span>เงินเข้าหลังหมดเวลา ประตูไม่ได้เปิด กรุณาคืนเงินหรือให้น้ำลูกค้า แล้วกด "จัดการแล้ว"</span>
+        </div>
+        <button type="button" class="outline-pill" id="showLate">ดูบิล</button>
+      </div>
+
+      <!-- ช่วงวันที่ -->
+      <div class="range-row">
+        <div class="filter-row" id="ranges" aria-label="ช่วงวันที่">
+          <button type="button" class="filter-chip is-active" data-range="today">วันนี้</button>
+          <button type="button" class="filter-chip" data-range="7">7 วัน</button>
+          <button type="button" class="filter-chip" data-range="30">30 วัน</button>
+          <button type="button" class="filter-chip" data-range="custom">เลือกเอง</button>
+        </div>
+        <div class="custom-range" id="customRange" hidden>
+          <label><span class="sr-only">ตั้งแต่วันที่</span><input type="date" id="fromDate"></label>
+          <span class="mut">ถึง</span>
+          <label><span class="sr-only">ถึงวันที่</span><input type="date" id="toDate"></label>
+          <span class="field-error" id="rangeError"></span>
+        </div>
+      </div>
+
+      <!-- สรุปยอดตามช่วงที่เลือก -->
+      <div class="stat-grid">
+        <div class="stat-card">
+          <span class="stat-label">ยอดขาย</span>
+          <span class="stat-value"><span id="statSales">0</span> <small>บาท</small></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">บิลที่ขายสำเร็จ</span>
+          <span class="stat-value"><span id="statBills">0</span> <small>บิล</small></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">ขวดที่ขาย</span>
+          <span class="stat-value"><span id="statBottles">0</span> <small>ขวด</small></span>
+        </div>
+      </div>
+
+      <!-- ขายดี 5 อันดับ -->
+      <section class="top-card" aria-labelledby="topTitle">
+        <div class="top-head">
+          <h2 class="top-title" id="topTitle">ขายดี 5 อันดับ</h2>
+          <span class="mut" id="topRange"></span>
+        </div>
+        <ol class="top-list" id="topList"></ol>
+        <p class="top-empty mut" id="topEmpty" hidden>ยังไม่มีการขายในช่วงนี้</p>
+      </section>
+      <p class="stat-note">นับบิลที่ขายสำเร็จ รวมบิลจ่ายช้าที่ให้น้ำลูกค้าแล้ว (ไม่นับบิลที่คืนเงิน)</p>
+
+      <!-- สถานะ -->
+      <div class="filter-row" id="statuses" aria-label="กรองตามสถานะ">
+        <button type="button" class="filter-chip is-active" data-status="all">ทั้งหมด <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-status="paid">สำเร็จ <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-status="paid_late">จ่ายช้า <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-status="expired">หมดเวลา <span class="chip-count"></span></button>
+        <button type="button" class="filter-chip" data-status="cancelled">ยกเลิก <span class="chip-count"></span></button>
+      </div>
+
+      <div class="table-card">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th class="col-bill">บิล</th>
+              <th class="col-time">เวลา</th>
+              <th class="col-items">รายการ</th>
+              <th class="col-num">ขวด</th>
+              <th class="col-num">ยอด</th>
+              <th class="col-status">สถานะ</th>
+              <th class="col-go"><span class="sr-only">ดูรายละเอียด</span></th>
+            </tr>
+          </thead>
+          <tbody id="orderRows"></tbody>
+        </table>
+        <p class="table-empty" id="tableEmpty" hidden>ไม่มีบิลในช่วงนี้</p>
+        <p class="table-empty" id="loadError" hidden>โหลดประวัติการขายไม่สำเร็จ</p>
+      </div>
+      <div class="more-row">
+        <button type="button" class="outline-pill" id="showMore" hidden></button>
+      </div>
+    </main>
+  </div>
+
+  <!-- รายละเอียดบิล -->
+  <dialog class="modal" id="orderDialog" aria-labelledby="orderTitle">
+    <div class="modal-body">
+      <div class="order-head">
+        <h2 class="modal-title" id="orderTitle"></h2>
+        <span class="status-badge" id="orderStatus"></span>
+      </div>
+
+      <dl class="order-times" id="orderTimes"></dl>
+
+      <table class="order-items">
+        <tbody id="orderItems"></tbody>
+        <tfoot>
+          <tr><th scope="row">รวม</th><td id="orderTotal"></td></tr>
+        </tfoot>
+      </table>
+
+      <!-- บิลจ่ายช้าที่ยังไม่จัดการ -->
+      <form class="resolve-box" id="resolveForm" hidden novalidate>
+        <p class="resolve-title">จัดการบิลจ่ายช้า</p>
+        <div class="choice-row" role="radiogroup" aria-label="จัดการอย่างไร">
+          <label class="choice"><input type="radio" name="action" value="refund"><span>คืนเงินแล้ว</span></label>
+          <label class="choice"><input type="radio" name="action" value="gave_drinks"><span>ให้น้ำแล้ว</span></label>
+        </div>
+        <span class="field-error" id="actionError"></span>
+        <label class="field">
+          <span class="field-label">หมายเหตุ (ไม่บังคับ)</span>
+          <input type="text" name="note" maxlength="100" placeholder="โอนคืนทาง PromptPay" autocomplete="off">
+        </label>
+      </form>
+
+      <!-- บิลจ่ายช้าที่จัดการแล้ว -->
+      <div class="resolved-box" id="resolvedBox" hidden></div>
+
+      <div class="modal-actions">
+        <button type="button" class="text-button" id="orderClose">ปิด</button>
+        <button type="submit" form="resolveForm" class="solid-button" id="resolveSave" hidden>บันทึกว่าจัดการแล้ว</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- กล่องยืนยัน (ใช้กับปุ่มรีเซ็ตข้อมูลจำลอง) -->
+  <dialog class="modal modal-sm" id="confirmDialog" aria-labelledby="confirmTitle">
+    <form method="dialog" class="modal-body">
+      <h2 class="modal-title" id="confirmTitle"></h2>
+      <p class="modal-text" id="confirmText"></p>
+      <div class="modal-actions">
+        <button type="submit" value="cancel" class="text-button">ยกเลิก</button>
+        <button type="submit" value="ok" class="solid-button" id="confirmOk">ยืนยัน</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="../mock-store.js"></script>
+  <script src="common.js"></script>
+  <script src="orders.js"></script>
+</body>
+</html>
