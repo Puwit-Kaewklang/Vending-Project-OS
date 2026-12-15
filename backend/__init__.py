@@ -36,6 +36,10 @@ def create_app(config: dict | None = None) -> Flask:
 
     app.extensions["lock"] = _make_door(app)
 
+    from . import api_admin, api_kiosk
+
+    app.register_blueprint(api_kiosk.bp)
+    app.register_blueprint(api_admin.bp)
     register_error_handlers(app)
     _register_static(app)
     return app
