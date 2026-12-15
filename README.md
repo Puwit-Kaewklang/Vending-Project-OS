@@ -130,11 +130,14 @@ flowchart LR
 ## 3. Documentation
 
 - [Architecture.md](Architecture.md) — system architecture and tech stack
+- [backend/README.md](backend/README.md) — how to run, test and deploy the backend
+- [frontend/API.md](frontend/API.md) — API used by the web pages
 
 ## 4. Open Items
 
 These points still need to be agreed by the group:
 
-- [ ] How a payment is verified and how the server is notified
-- [ ] How the server triggers the door lock (direct function call or a separate lock service)
-- [ ] Final handling of late payments
+- [x] How a payment is verified — the shop owner presses **Confirm payment** in the back-office (an external checker can later call `POST /api/orders/<id>/paid` with a shared secret)
+- [x] How the server triggers the door lock — direct call to the lock controller inside the Flask process (`backend/lock.py`)
+- [x] Final handling of late payments — saved as `paid_late`, door stays locked; the owner chooses *refund* or *gave drinks* (unlocks once)
+- [ ] Back-office login (the back-office is open to anyone who can reach the Pi — use Tailscale only)
