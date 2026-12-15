@@ -1,0 +1,636 @@
+/* =========================================================
+   ChillSip — หน้าเลือกน้ำ
+   แบบอ้างอิง: Lovable (screenshot-spark-replica-6981)
+   ========================================================= */
+
+@font-face {
+  font-family: "Noto Sans Thai";
+  src: url("fonts/NotoSansThai-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* ชุดสี */
+  --ink: #0B0F14;
+  --navy: #0B1A5C;
+  --royal: #2F5BFF;
+  --lime: #D4F53C;
+  --white: #FFFFFF;
+
+  /* สีย่อยที่ได้จากชุดสี */
+  --royal-soft: #F3F5FF;          /* พื้นหน้า, พื้นรูปสินค้า */
+  --royal-line: #E0E6FF;          /* ขอบการ์ดปกติ (ฟ้าอ่อน ไม่ใช่เขียว) */
+  --royal-hover: #A9BCFF;         /* ขอบการ์ดตอนชี้เมาส์ */
+  --lime-edge: #A8C41E;           /* ขอบปุ่ม Lime บนพื้นขาว */
+  --lime-hover: #C6E62E;
+  --muted: #5A6172;               /* ตัวหนังสือรองบนพื้นสว่าง */
+  --pill: #DCE0EE;                /* ป้าย "หมด" */
+  --pill-text: #3E4452;
+  --on-navy-muted: rgba(255, 255, 255, 0.68);
+  --on-navy-line: rgba(255, 255, 255, 0.18);
+  --error-on-navy: #FFC9CB;
+
+  /* ขนาด */
+  --radius-card: 18px;
+  --radius-image: 12px;
+  --cart-width: clamp(260px, 26vw, 400px);
+  --pad: clamp(20px, 3vw, 44px);
+  --qty-size: clamp(36px, 3.7vw, 50px);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: "Noto Sans Thai", sans-serif;
+  background: var(--royal-soft);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  /* ตู้ kiosk: ห้ามเลือกข้อความ / ลากรูป */
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+img, svg { display: block; -webkit-user-drag: none; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+button:disabled { cursor: not-allowed; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--royal); outline-offset: 2px; }
+
+/* ---------- เลย์เอาต์หลัก ---------- */
+.kiosk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cart-width);
+  height: 100vh;
+}
+
+.catalog {
+  overflow-y: auto;
+  padding: var(--pad);
+}
+
+.catalog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: clamp(18px, 2.4vw, 36px);
+}
+
+.brand {
+  font-size: clamp(28px, 3.2vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.catalog-note {
+  font-size: clamp(13px, 1.28vw, 18px);
+  color: var(--muted);
+}
+
+.load-error {
+  margin-top: 40px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- การ์ดน้ำ ---------- */
+.drink-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(170px, 13vw, 230px), 1fr));
+  gap: clamp(12px, 1.35vw, 22px);
+}
+
+.drink-card {
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  padding: clamp(10px, 1.1vw, 16px);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.drink-card:not(.is-sold-out):hover { border-color: var(--royal-hover); }
+
+/* เลือกแล้ว: ขอบ Royal 2px โดยไม่ทำให้การ์ดขยับ */
+.drink-card.is-selected {
+  border-color: var(--royal);
+  box-shadow: inset 0 0 0 1px var(--royal);
+}
+
+.drink-image {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-image);
+  background: var(--royal-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: clamp(8px, 0.9vw, 14px);
+}
+.drink-image img { width: 100%; height: 100%; object-fit: cover; }
+.drink-image .bottle-icon { width: 30%; height: auto; color: var(--royal); }
+
+.drink-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drink-name {
+  font-size: clamp(15px, 1.55vw, 22px);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sold-out-pill {
+  flex-shrink: 0;
+  background: var(--pill);
+  color: var(--pill-text);
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.drink-price-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: clamp(13px, 1.3vw, 18px);
+  color: var(--muted);
+}
+.drink-price { color: var(--ink); font-weight: 700; }
+
+/* ---------- ปุ่ม − / + ---------- */
+.quantity-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: clamp(10px, 1.1vw, 16px);
+}
+
+.qty-button {
+  width: var(--qty-size);
+  height: var(--qty-size);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, opacity 0.15s;
+}
+.qty-button svg {
+  width: 46%;
+  height: 46%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.minus-button {
+  background: var(--white);
+  color: var(--royal);
+  border: 1.5px solid var(--royal);
+}
+.minus-button:not(:disabled):hover { background: var(--royal-soft); }
+
+.plus-button {
+  background: var(--lime);
+  color: var(--ink);
+  border: 1.5px solid var(--lime-edge);
+}
+.plus-button:not(:disabled):hover { background: var(--lime-hover); }
+
+.qty-button:disabled { opacity: 0.3; }
+
+.quantity-value {
+  min-width: 2ch;
+  text-align: center;
+  font-size: clamp(17px, 1.75vw, 24px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.drink-card.is-selected .quantity-value { color: var(--royal); }
+
+/* สินค้าหมด */
+.drink-card.is-sold-out { background: rgba(255, 255, 255, 0.55); }
+.drink-card.is-sold-out .drink-image,
+.drink-card.is-sold-out .drink-name,
+.drink-card.is-sold-out .drink-price-line { opacity: 0.45; }
+.drink-card.is-sold-out .quantity-controls { visibility: hidden; }
+
+/* ---------- ตะกร้า (จอกว้าง) ---------- */
+.cart {
+  background: var(--navy);
+  color: var(--white);
+  padding: clamp(20px, 2.4vw, 36px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: clamp(14px, 1.6vw, 24px);
+}
+
+.cart-title {
+  font-size: clamp(20px, 2.1vw, 30px);
+  font-weight: 700;
+}
+
+.count-pill {
+  background: var(--royal);
+  color: var(--white);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: clamp(13px, 1.25vw, 17px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-lines {
+  list-style: none;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.cart-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+.cart-lines .line-qty { color: var(--on-navy-muted); }
+.cart-lines .line-total { font-weight: 700; white-space: nowrap; }
+
+.cart-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-navy-muted);
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+
+.limit-note {
+  color: var(--lime);
+  font-size: clamp(13px, 1.25vw, 17px);
+  margin-bottom: 8px;
+}
+
+.cart-divider {
+  height: 1px;
+  background: var(--on-navy-line);
+  margin-bottom: clamp(12px, 1.4vw, 20px);
+}
+
+.total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: clamp(14px, 1.6vw, 24px);
+}
+.total-label { color: var(--on-navy-muted); font-size: clamp(14px, 1.35vw, 19px); }
+.count-mini { display: none; }
+.total-value {
+  font-size: clamp(26px, 2.8vw, 42px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-button {
+  width: 100%;
+  height: clamp(52px, 5.5vw, 72px);
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: clamp(16px, 1.65vw, 23px);
+  font-weight: 800;
+  transition: background 0.15s, opacity 0.15s;
+}
+.pay-button:not(.is-empty):hover { background: var(--lime-hover); }
+.pay-button.is-empty { opacity: 0.45; }
+
+.pay-message {
+  min-height: 1.4em;
+  margin-top: 6px;
+  text-align: center;
+  color: var(--error-on-navy);
+  font-size: clamp(13px, 1.25vw, 17px);
+}
+
+.clear-button {
+  width: 100%;
+  padding: 6px 0;
+  color: var(--on-navy-muted);
+  font-size: clamp(13px, 1.25vw, 17px);
+  transition: color 0.15s;
+}
+.clear-button:not(:disabled):hover { color: var(--white); }
+.clear-button:disabled { opacity: 0.4; }
+
+/* ---------- แจ้งเตือนชั่วคราว ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: var(--lime);
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: clamp(14px, 1.4vw, 19px);
+  font-weight: 600;
+  z-index: 30;
+}
+
+/* =========================================================
+   หน้า ②–④ (โครงร่วม)
+   ========================================================= */
+:root { --warn: #B45309; --error: #C0262D; }
+
+.screen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+}
+
+.brand-sm { font-size: clamp(22px, 2.2vw, 34px); }
+
+.screen-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 1.8vw, 26px);
+  text-align: center;
+}
+
+.screen-title {
+  font-size: clamp(26px, 3vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.screen-sub {
+  color: var(--muted);
+  font-size: clamp(14px, 1.4vw, 20px);
+}
+
+/* ปุ่มของหน้า ②–④ */
+.cta-button,
+.outline-button,
+.text-button {
+  height: clamp(52px, 5.2vw, 70px);
+  border-radius: 999px;
+  font-size: clamp(16px, 1.6vw, 22px);
+  font-weight: 700;
+  padding: 0 2em;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+.cta-button { background: var(--lime); color: var(--ink); font-weight: 800; }
+.cta-button:not(:disabled):hover { background: var(--lime-hover); }
+.outline-button { background: var(--white); color: var(--royal); border: 1.5px solid var(--royal); }
+.outline-button:not(:disabled):hover { background: var(--royal-soft); }
+.text-button { color: var(--muted); padding: 0 1.2em; }
+.text-button:not(:disabled):hover { color: var(--ink); }
+.cta-button:disabled,
+.outline-button:disabled { opacity: 0.5; }
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1vw, 16px);
+}
+
+/* ---------- ② ยืนยันรายการ ---------- */
+.confirm-card {
+  width: min(640px, 100%);
+  max-height: 66vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  padding: clamp(20px, 2.4vw, 36px);
+  text-align: left;
+}
+.confirm-card .screen-sub { margin: 4px 0 clamp(12px, 1.4vw, 20px); }
+
+.summary-lines {
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+}
+.summary-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(8px, 0.9vw, 12px) 0;
+  border-bottom: 1px solid var(--royal-line);
+  font-size: clamp(15px, 1.5vw, 21px);
+}
+.summary-lines .line-qty { color: var(--muted); }
+.summary-lines .line-total { font-weight: 700; white-space: nowrap; }
+
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: clamp(12px, 1.4vw, 20px);
+}
+.summary-label { color: var(--muted); font-size: clamp(15px, 1.5vw, 21px); }
+.summary-value {
+  font-size: clamp(26px, 2.8vw, 42px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- ③ ชำระเงิน ---------- */
+.pay-layout {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(16px, 2.4vw, 40px);
+}
+
+.qr-card,
+.pay-info {
+  background: var(--white);
+  border: 1px solid var(--royal-line);
+  border-radius: var(--radius-card);
+  padding: clamp(16px, 2vw, 30px);
+}
+
+.qr-card { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+.qr-box {
+  width: clamp(200px, min(40vh, 28vw), 420px);
+  aspect-ratio: 1;
+  background: var(--white);
+  border: 2px solid var(--navy);
+  border-radius: 14px;
+  padding: 12px;
+}
+.qr-box img,
+.qr-box svg { width: 100%; height: 100%; }
+
+.qr-caption { color: var(--muted); font-size: clamp(13px, 1.3vw, 18px); }
+.qr-demo-note { color: var(--warn); font-size: clamp(12px, 1.1vw, 15px); }
+
+.pay-info {
+  min-width: clamp(250px, 24vw, 380px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+}
+.info-label { color: var(--muted); font-size: clamp(13px, 1.3vw, 18px); }
+.pay-amount {
+  font-size: clamp(34px, 4vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.pay-meta { color: var(--muted); font-size: clamp(13px, 1.3vw, 18px); }
+.info-divider { height: 1px; background: var(--royal-line); margin: clamp(12px, 1.6vw, 24px) 0; }
+.pay-timer {
+  color: var(--royal);
+  font-size: clamp(32px, 3.6vw, 56px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.pay-timer.is-low { color: var(--warn); }
+.pay-warn {
+  min-height: 1.5em;
+  color: var(--warn);
+  font-size: clamp(13px, 1.3vw, 18px);
+  font-weight: 600;
+  margin-bottom: clamp(8px, 1vw, 14px);
+}
+
+/* ---------- ④ สำเร็จ ---------- */
+.status-icon {
+  width: clamp(76px, 8vw, 124px);
+  height: clamp(76px, 8vw, 124px);
+  border-radius: 999px;
+  background: var(--royal);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.status-icon svg {
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* ⑤ ⑥ ⑦: สีนอกชุดใช้แค่ในไอคอนเล็ก ไม่ทำเป็นพื้นใหญ่ */
+.status-icon.is-warn    { background: #FDF1E2; color: var(--warn); }
+.status-icon.is-neutral { background: var(--royal-line); color: var(--navy); }
+.status-icon.is-error   { background: #FDE8E9; color: var(--error); }
+
+.status-lead { font-size: clamp(18px, 2vw, 30px); font-weight: 700; }
+.home-button { margin-top: clamp(4px, 0.6vw, 10px); }
+.countdown-note { color: var(--muted); font-size: clamp(13px, 1.3vw, 18px); }
+.countdown-note strong { color: var(--royal); font-variant-numeric: tabular-nums; }
+
+/* ---------- ปุ่มโหมดทดสอบ (?demo=1) ---------- */
+.demo-panel {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--white);
+  border: 1.5px dashed var(--warn);
+  border-radius: 12px;
+  font-size: 12px;
+}
+.demo-title { color: var(--warn); font-weight: 700; }
+.demo-panel button {
+  padding: 4px 10px;
+  border: 1px solid var(--royal-line);
+  border-radius: 8px;
+  background: var(--royal-soft);
+}
+.demo-panel button:hover { border-color: var(--royal); }
+
+/* =========================================================
+   จอแคบกว่า 1024px: ตะกร้ากลายเป็นแถบล่าง
+   ========================================================= */
+@media (max-width: 1023px) {
+  .kiosk { display: block; }
+
+  .catalog {
+    height: 100vh;
+    padding-bottom: 130px;
+  }
+
+  .cart {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    border-radius: 18px 18px 0 0;
+    padding: 14px clamp(16px, 4vw, 30px);
+  }
+
+  .cart-head,
+  .cart-lines,
+  .cart-empty,
+  .cart-divider,
+  .clear-button,
+  .total-label { display: none !important; }
+
+  .cart-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 38%);
+    grid-template-areas:
+      "note  pay"
+      "total pay"
+      "msg   msg";
+    align-items: center;
+    column-gap: 16px;
+  }
+  .limit-note  { grid-area: note; margin: 0; }
+  .total-row   { grid-area: total; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; }
+  .count-mini  { display: block; font-size: 13px; color: var(--on-navy-muted); }
+  .total-value { font-size: 22px; }
+  .pay-button  { grid-area: pay; height: 52px; }
+  .pay-message { grid-area: msg; margin: 0; min-height: 0; }
+
+  .toast { bottom: 110px; }
+}

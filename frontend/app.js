@@ -1,0 +1,497 @@
+/* =========================================================
+   ChillSip — หน้าจอลูกค้า (Vanilla JS)
+   ① เลือกน้ำ → ② ยืนยันรายการ → ③ ชำระเงิน → ④ สำเร็จ
+   ========================================================= */
+
+// ---------- ตั้งค่า ----------
+// USE_MOCK = true  → ใช้ข้อมูลจำลอง ไม่ต้องมี backend
+// USE_MOCK = false → เรียก API ของ Flask (ดูส่วน "API" ด้านล่าง)
+const USE_MOCK = true;
+const DRINKS_URL = USE_MOCK ? "drinks.json" : "/api/drinks";
+
+const MAX_ITEMS = 10;              // ขวดสูงสุดต่อคำสั่งซื้อ
+const PAYMENT_TIMEOUT_S = 5 * 60;  // เวลาชำระเงิน 5 นาที
+const WARN_AT_S = 60;              // เตือนเมื่อเหลือ 1 นาที
+const POLL_MS = 2000;              // ถาม backend ทุก 2 วินาทีว่าจ่ายแล้วหรือยัง
+const SUCCESS_RETURN_S = 8;        // ④ สำเร็จ   กลับหน้าแรกเองใน 8 วินาที
+const EXPIRED_RETURN_S = 10;       // ⑤ หมดเวลา  กลับหน้าแรกเองใน 10 วินาที
+const CANCELLED_RETURN_S = 5;      // ⑥ ยกเลิก   กลับหน้าแรกเองใน 5 วินาที
+const IDLE_RESET_MS = 60 * 1000;   // ไม่มีคนใช้ 60 วินาที → เริ่มใหม่
+const TOAST_MS = 2500;
+
+// ---------- สถานะ ----------
+let drinks = [];          // [{ id, name, size_ml, price, image_url, stock }]
+const cart = new Map();   // drink_id → quantity
+let view = "select";
+let currentOrder = null;  // { id, total, qr_url, expiresAt (ms) }
+let tickTimer = null;
+let pollTimer = null;
+let returnTimer = null;
+let idleTimer = null;
+let toastTimer = null;
+
+// ---------- อ้างอิง element ----------
+const $ = (id) => document.getElementById(id);
+const grid = $("drinkGrid");
+const template = $("drinkCardTemplate");
+const cartLines = $("cartLines");
+const cartEmpty = $("cartEmpty");
+const countPill = $("countPill");
+const countMini = $("countMini");
+const limitNote = $("limitNote");
+const totalValue = $("totalValue");
+const payButton = $("payButton");
+const payMessage = $("payMessage");
+const clearButton = $("clearButton");
+const toast = $("toast");
+
+const BOTTLE_ICON = `
+  <svg class="bottle-icon" viewBox="0 0 48 72" aria-hidden="true">
+    <rect x="17" y="2" width="14" height="7" rx="2" fill="currentColor"/>
+    <path d="M19 9h10v6c0 2 7 5 7 12v35a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V27c0-7 7-10 7-12z"
+          fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M14 40h20v21a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z" fill="currentColor" opacity="0.18"/>
+  </svg>`;
+
+// ---------- คำนวณ ----------
+const totalCount = () => [...cart.values()].reduce((a, b) => a + b, 0);
+const findDrink = (id) => drinks.find((d) => d.id === id);
+const totalPrice = () =>
+  [...cart].reduce((sum, [id, qty]) => sum + findDrink(id).price * qty, 0);
+const baht = (n) => `${Math.round(n)} บาท`;
+
+/* =========================================================
+   API — จุดเชื่อมกับ backend (Flask)
+   รูปแบบข้อมูลที่ UI คาดหวัง (ต้องตกลงกับเพื่อนที่ทำ backend):
+     POST /api/orders            body: { items: [{ drink_id, quantity }] }
+                                 ตอบ:  { id, total, qr_url, expires_at }   (expires_at = ISO 8601)
+                                 ตอบ error ใด ๆ (เช่น ของไม่พอ, server ขัดข้อง) → หน้า ⑦
+     GET  /api/orders/<id>       ตอบ:  { id, status }  status = pending | paid | expired | cancelled
+     POST /api/orders/<id>/cancel
+   ========================================================= */
+const mock = { seq: 1000, orders: new Map(), failNext: false };
+
+async function apiCreateOrder(items) {
+  if (USE_MOCK) {
+    if (mock.failNext) {
+      mock.failNext = false;
+      throw new Error("MOCK_SERVER_ERROR");
+    }
+    const id = ++mock.seq;
+    const order = {
+      id,
+      total: Math.round(totalPrice()),
+      qr_url: null,
+      expiresAt: Date.now() + PAYMENT_TIMEOUT_S * 1000,
+    };
+    mock.orders.set(id, { status: "pending", order });
+    return order;
+  }
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return { ...data, expiresAt: Date.parse(data.expires_at) };
+}
+
+async function apiGetOrderStatus(id) {
+  if (USE_MOCK) {
+    const m = mock.orders.get(id);
+    if (m.status === "pending" && Date.now() >= m.order.expiresAt) m.status = "expired";
+    return m.status;
+  }
+  const res = await fetch(`/api/orders/${id}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).status;
+}
+
+async function apiCancelOrder(id) {
+  if (USE_MOCK) {
+    mock.orders.get(id).status = "cancelled";
+    return;
+  }
+  await fetch(`/api/orders/${id}/cancel`, { method: "POST" });
+}
+
+/* =========================================================
+   สลับหน้าจอ
+   ========================================================= */
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== `view-${name}`));
+  view = name;
+  resetIdleTimer();
+}
+
+function stopPaymentTimers() {
+  clearInterval(tickTimer);
+  clearInterval(pollTimer);
+  clearInterval(returnTimer);
+  tickTimer = pollTimer = returnTimer = null;
+}
+
+// หน้าแจ้งผล (④ ⑤ ⑥): นับถอยหลังแล้วกลับหน้าแรกเอง
+function showStatusScreen(name, seconds) {
+  stopPaymentTimers();
+  currentOrder = null;
+  showView(name);
+  const counter = $(`view-${name}`).querySelector(".countdown");
+  let s = seconds;
+  counter.textContent = s;
+  returnTimer = setInterval(() => {
+    s -= 1;
+    counter.textContent = s;
+    if (s <= 0) backToStart();
+  }, 1000);
+}
+
+// ⑦ ผิดพลาด (ระบบขัดข้อง): ไม่นับถอยหลัง ให้ลูกค้าอ่านแล้วกดเอง
+// (ไม่มีคนใช้ 60 วินาทีจึงกลับเอง)
+function showError() {
+  stopPaymentTimers();
+  currentOrder = null;
+  showView("error");
+}
+
+document.querySelectorAll(".home-button").forEach((b) => b.addEventListener("click", backToStart));
+
+// กลับไปหน้าแรก ล้างตะกร้า และโหลดสต็อกใหม่
+function backToStart() {
+  stopPaymentTimers();
+  currentOrder = null;
+  cart.clear();
+  payMessage.textContent = "";
+  loadDrinks();
+  showView("select");
+}
+
+/* =========================================================
+   ① เลือกน้ำ
+   ========================================================= */
+async function loadDrinks() {
+  try {
+    const res = await fetch(DRINKS_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    drinks = await res.json();
+    $("loadError").hidden = true;
+    renderCards();
+    render();
+  } catch (err) {
+    console.error("โหลดรายการน้ำไม่สำเร็จ:", err);
+    $("loadError").hidden = false;
+  }
+}
+
+function renderCards() {
+  grid.innerHTML = "";
+  for (const d of drinks) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    card.dataset.id = d.id;
+
+    const image = card.querySelector(".drink-image");
+    if (d.image_url) {
+      const img = document.createElement("img");
+      img.src = d.image_url;
+      img.alt = "";
+      img.draggable = false;
+      img.onerror = () => { image.innerHTML = BOTTLE_ICON; };
+      image.appendChild(img);
+    } else {
+      image.innerHTML = BOTTLE_ICON;
+    }
+
+    card.querySelector(".drink-name").textContent = d.name;
+    card.querySelector(".drink-size").textContent = `${d.size_ml} มล.`;
+    card.querySelector(".drink-price").textContent = baht(d.price);
+    card.querySelector(".minus-button").setAttribute("aria-label", `ลดจำนวน ${d.name}`);
+    card.querySelector(".plus-button").setAttribute("aria-label", `เพิ่มจำนวน ${d.name}`);
+
+    if (d.stock <= 0) {
+      card.classList.add("is-sold-out");
+      card.querySelector(".sold-out-pill").hidden = false;
+      card.querySelectorAll(".qty-button").forEach((b) => (b.disabled = true));
+    }
+    grid.appendChild(card);
+  }
+}
+
+// รายการในตะกร้าเป็น <li> (ใช้ทั้งในแผงตะกร้าและหน้ายืนยัน)
+function cartLineItems() {
+  const items = [];
+  for (const d of drinks) {
+    const qty = cart.get(d.id);
+    if (!qty) continue;
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${escapeHtml(d.name)} <span class="line-qty">× ${qty}</span></span>
+                    <span class="line-total">${baht(d.price * qty)}</span>`;
+    items.push(li);
+  }
+  return items;
+}
+
+function render() {
+  const count = totalCount();
+  const full = count >= MAX_ITEMS;
+
+  for (const card of grid.children) {
+    const d = findDrink(Number(card.dataset.id));
+    if (d.stock <= 0) continue;
+    const qty = cart.get(d.id) || 0;
+    card.querySelector(".quantity-value").textContent = qty;
+    card.classList.toggle("is-selected", qty > 0);
+    card.querySelector(".minus-button").disabled = qty === 0;
+    card.querySelector(".plus-button").disabled = full || qty >= d.stock;
+  }
+
+  cartLines.replaceChildren(...cartLineItems());
+  cartEmpty.hidden = count > 0;
+  cartLines.hidden = count === 0;
+
+  countPill.textContent = `${count} / ${MAX_ITEMS}`;
+  countMini.textContent = `${count} / ${MAX_ITEMS} ขวด`;
+  limitNote.hidden = !full;
+  totalValue.textContent = baht(totalPrice());
+  payButton.classList.toggle("is-empty", count === 0);
+  clearButton.disabled = count === 0;
+  if (count > 0) payMessage.textContent = "";
+}
+
+grid.addEventListener("click", (e) => {
+  const btn = e.target.closest(".qty-button");
+  if (!btn || btn.disabled) return;
+  const id = Number(btn.closest(".drink-card").dataset.id);
+  const d = findDrink(id);
+  const step = Number(btn.dataset.step);
+  const next = (cart.get(id) || 0) + step;
+
+  // ตรวจกฎซ้ำอีกชั้น เผื่อปุ่มยังไม่ทัน disable
+  if (next < 0 || next > d.stock) return;
+  if (step > 0 && totalCount() >= MAX_ITEMS) return;
+
+  if (next === 0) cart.delete(id);
+  else cart.set(id, next);
+  render();
+});
+
+clearButton.addEventListener("click", () => {
+  cart.clear();
+  payMessage.textContent = "";
+  render();
+});
+
+payButton.addEventListener("click", () => {
+  if (totalCount() === 0) {
+    payMessage.textContent = "เลือกน้ำอย่างน้อย 1 ขวด";
+    return;
+  }
+  goToConfirm();
+});
+
+/* =========================================================
+   ② ยืนยันรายการ
+   ========================================================= */
+function goToConfirm() {
+  $("confirmLines").replaceChildren(...cartLineItems());
+  $("confirmCount").textContent = `(${totalCount()} ขวด)`;
+  $("confirmTotal").textContent = baht(totalPrice());
+  $("confirmPay").disabled = false;
+  showView("confirm");
+}
+
+$("confirmEdit").addEventListener("click", () => showView("select"));
+
+$("confirmCancel").addEventListener("click", () => {
+  // ยังไม่ได้สร้างบิล จึงไม่ต้องแจ้ง backend
+  showStatusScreen("cancelled", CANCELLED_RETURN_S);
+});
+
+$("confirmPay").addEventListener("click", startPayment);
+
+/* =========================================================
+   ③ ชำระเงิน
+   ========================================================= */
+async function startPayment() {
+  const btn = $("confirmPay");
+  btn.disabled = true; // กันกดซ้ำ ระหว่างรอ backend สร้างบิล
+  const items = [...cart].map(([drink_id, quantity]) => ({ drink_id, quantity }));
+
+  try {
+    currentOrder = await apiCreateOrder(items);
+  } catch (err) {
+    console.error("สร้างคำสั่งซื้อไม่สำเร็จ:", err);
+    showError();
+    return;
+  }
+
+  $("payAmount").textContent = baht(currentOrder.total);
+  $("payOrderId").textContent = `#${currentOrder.id}`;
+  $("payCancel").disabled = false;
+  renderQr(currentOrder);
+  updateTimer();
+  showView("pay");
+
+  tickTimer = setInterval(updateTimer, 250);
+  pollTimer = setInterval(checkPayment, POLL_MS);
+}
+
+function secondsLeft() {
+  return Math.max(0, Math.ceil((currentOrder.expiresAt - Date.now()) / 1000));
+}
+
+function updateTimer() {
+  if (!currentOrder) return;
+  const s = secondsLeft();
+  const timer = $("payTimer");
+  timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const low = s <= WARN_AT_S;
+  timer.classList.toggle("is-low", low);
+  $("payWarn").textContent = low ? "ใกล้หมดเวลา กรุณาชำระเงิน" : "";
+  if (s === 0) checkPayment(); // หมดเวลาแล้ว ถาม backend อีกครั้งก่อนตัดสิน
+}
+
+let checking = false;
+async function checkPayment() {
+  if (!currentOrder || checking) return;
+  checking = true;
+  const orderId = currentOrder.id;
+  try {
+    const status = await apiGetOrderStatus(orderId);
+    if (!currentOrder || currentOrder.id !== orderId) return; // ออกจากหน้านี้ไปแล้ว
+    if (status === "paid") handlePaid();
+    else if (status === "expired" || secondsLeft() === 0) handleExpired();
+    else if (status === "cancelled") backToStart();
+  } catch (err) {
+    console.warn("เช็กสถานะการชำระเงินไม่สำเร็จ (จะลองใหม่):", err);
+  } finally {
+    checking = false;
+  }
+}
+
+function handleExpired() {
+  showStatusScreen("expired", EXPIRED_RETURN_S);
+}
+
+$("payCancel").addEventListener("click", async () => {
+  if (!currentOrder) return;
+  $("payCancel").disabled = true;
+  const id = currentOrder.id;
+  stopPaymentTimers();
+  try {
+    await apiCancelOrder(id);
+  } catch (err) {
+    console.error("ยกเลิกคำสั่งซื้อไม่สำเร็จ:", err);
+  }
+  showStatusScreen("cancelled", CANCELLED_RETURN_S);
+});
+
+// QR: ใช้รูปจาก backend ถ้ามี / โหมดจำลองวาดลาย QR ตัวอย่าง (สแกนไม่ได้)
+function renderQr(order) {
+  const box = $("qrBox");
+  if (order.qr_url) {
+    const img = document.createElement("img");
+    img.src = order.qr_url;
+    img.alt = "QR พร้อมเพย์สำหรับชำระเงิน";
+    img.draggable = false;
+    box.replaceChildren(img);
+    $("qrDemoNote").hidden = true;
+    return;
+  }
+  box.innerHTML = fakeQrSvg(order.id);
+  $("qrDemoNote").hidden = false;
+}
+
+function fakeQrSvg(seed) {
+  const N = 25;
+  let s = seed * 7919;
+  const rand = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const finder = (x, y) => {
+    for (const [fx, fy] of [[0, 0], [N - 7, 0], [0, N - 7]]) {
+      const a = x - fx, b = y - fy;
+      if (a >= 0 && a < 7 && b >= 0 && b < 7)
+        return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4);
+    }
+    return null;
+  };
+  let rects = "";
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const f = finder(x, y);
+      const on = f === null ? rand() > 0.5 : f;
+      if (on) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" fill="#0B0F14" aria-label="QR ตัวอย่าง">${rects}</svg>`;
+}
+
+/* =========================================================
+   ④ สำเร็จ
+   ========================================================= */
+function handlePaid() {
+  // ประตูปลดล็อกเป็นหน้าที่ของ backend (GPIO) เมื่อยืนยันว่าเงินเข้าแล้ว
+  showStatusScreen("success", SUCCESS_RETURN_S);
+}
+
+/* =========================================================
+   ส่วนกลาง
+   ========================================================= */
+function showToast(text) {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), TOAST_MS);
+}
+
+// ไม่มีคนใช้นาน: หน้า ① ล้างตะกร้า / หน้า ② และ ⑦ กลับหน้าแรก
+// (หน้า ③ มีเวลานับถอยหลังของตัวเอง, หน้า ④ ⑤ ⑥ กลับเองอยู่แล้ว)
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (view === "select" && totalCount() > 0) {
+      cart.clear();
+      payMessage.textContent = "";
+      render();
+    } else if (view === "confirm" || view === "error") {
+      backToStart();
+    }
+  }, IDLE_RESET_MS);
+}
+["mousemove", "mousedown", "wheel", "keydown", "touchstart"].forEach((ev) =>
+  document.addEventListener(ev, resetIdleTimer, { passive: true })
+);
+
+// ความปลอดภัยของตู้ kiosk
+document.addEventListener("contextmenu", (e) => e.preventDefault()); // ปิดคลิกขวา
+document.addEventListener("dragstart", (e) => e.preventDefault());   // ห้ามลากรูป
+document.addEventListener("selectstart", (e) => e.preventDefault()); // ห้ามเลือกข้อความ
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+// ---------- โหมดทดสอบ: เปิดด้วย index.html?demo=1 (ใช้ได้เฉพาะ USE_MOCK) ----------
+if (USE_MOCK && new URLSearchParams(location.search).has("demo")) {
+  $("demoPanel").hidden = false;
+  $("demoPanel").addEventListener("click", (e) => {
+    const action = e.target.dataset.demo;
+    if (action === "server-error") {
+      mock.failNext = true;
+      showToast("ครั้งถัดไปที่กด \"ไปหน้าชำระเงิน\" จะจำลองว่าระบบขัดข้อง");
+      return;
+    }
+    if (!action || view !== "pay" || !currentOrder) return;
+    const m = mock.orders.get(currentOrder.id);
+    if (action === "paid") m.status = "paid";
+    if (action === "one-minute") currentOrder.expiresAt = Date.now() + 61 * 1000;
+    if (action === "expire") currentOrder.expiresAt = Date.now();
+    m.order.expiresAt = currentOrder.expiresAt;
+    checkPayment();
+    updateTimer();
+  });
+}
+
+loadDrinks();
+showView("select");

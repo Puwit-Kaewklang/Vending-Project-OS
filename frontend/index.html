@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChillSip</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ① เลือกน้ำ -->
+  <div class="view kiosk" id="view-select">
+
+    <!-- ซ้าย: รายการน้ำ -->
+    <main class="catalog" aria-label="รายการเครื่องดื่ม">
+      <header class="catalog-header">
+        <h1 class="brand">ChillSip</h1>
+        <p class="catalog-note">เลือกได้สูงสุด 10 ขวดต่อครั้ง</p>
+      </header>
+
+      <div class="drink-grid" id="drinkGrid"></div>
+      <p class="load-error" id="loadError" hidden>โหลดรายการน้ำไม่สำเร็จ กรุณาเรียกพนักงาน</p>
+    </main>
+
+    <!-- ขวา: ตะกร้า (จอ ≥ 1024px) / แถบล่าง (จอ < 1024px) -->
+    <aside class="cart" aria-label="ตะกร้าสินค้า">
+      <div class="cart-head">
+        <h2 class="cart-title">ตะกร้า</h2>
+        <span class="count-pill" id="countPill">0 / 10</span>
+      </div>
+
+      <ul class="cart-lines" id="cartLines"></ul>
+      <p class="cart-empty" id="cartEmpty">ยังไม่ได้เลือกน้ำ</p>
+
+      <div class="cart-foot">
+        <p class="limit-note" id="limitNote" hidden>ครบ 10 ขวดแล้ว</p>
+        <div class="cart-divider"></div>
+        <div class="total-row">
+          <span class="total-label">รวม</span>
+          <span class="count-mini" id="countMini">0 / 10 ขวด</span>
+          <strong class="total-value" id="totalValue">0 บาท</strong>
+        </div>
+        <button type="button" class="pay-button is-empty" id="payButton">ชำระเงิน</button>
+        <p class="pay-message" id="payMessage" role="alert"></p>
+        <button type="button" class="clear-button" id="clearButton">ล้างตะกร้า</button>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- ② ยืนยันรายการ -->
+  <section class="view screen" id="view-confirm" aria-label="ยืนยันรายการ" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <div class="confirm-card">
+        <h1 class="screen-title">ยืนยันรายการ</h1>
+        <p class="screen-sub">ตรวจสอบรายการก่อนชำระเงิน</p>
+        <ul class="summary-lines" id="confirmLines"></ul>
+        <div class="summary-total">
+          <span class="summary-label">รวม <span id="confirmCount"></span></span>
+          <strong class="summary-value" id="confirmTotal">0 บาท</strong>
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="button" class="text-button" id="confirmCancel">ยกเลิก</button>
+        <button type="button" class="outline-button" id="confirmEdit">แก้ไขรายการ</button>
+        <button type="button" class="cta-button" id="confirmPay">ไปหน้าชำระเงิน</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ ชำระเงิน -->
+  <section class="view screen" id="view-pay" aria-label="ชำระเงิน" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <h1 class="screen-title">สแกนเพื่อชำระเงิน</h1>
+      <div class="pay-layout">
+        <div class="qr-card">
+          <div class="qr-box" id="qrBox"></div>
+          <p class="qr-caption">สแกนด้วยแอปธนาคารใดก็ได้</p>
+          <p class="qr-demo-note" id="qrDemoNote" hidden>QR ตัวอย่าง (สแกนไม่ได้)</p>
+        </div>
+        <div class="pay-info">
+          <p class="info-label">ยอดชำระ</p>
+          <p class="pay-amount" id="payAmount">0 บาท</p>
+          <p class="pay-meta">PromptPay · บิล <span id="payOrderId">-</span></p>
+          <div class="info-divider"></div>
+          <p class="info-label">เวลาที่เหลือ</p>
+          <p class="pay-timer" id="payTimer">5:00</p>
+          <p class="pay-warn" id="payWarn"></p>
+          <button type="button" class="outline-button" id="payCancel">ยกเลิกคำสั่งซื้อ</button>
+        </div>
+      </div>
+      <p class="screen-sub">ประตูจะปลดล็อกอัตโนมัติเมื่อชำระเงินสำเร็จ</p>
+    </div>
+  </section>
+
+  <!-- ④ สำเร็จ -->
+  <section class="view screen" id="view-success" aria-label="ชำระเงินสำเร็จ" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <div class="status-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2.5"/>
+          <path d="M8 11V7.5a4 4 0 0 1 7.6-1.8"/>
+          <path d="M12 15.5v2"/>
+        </svg>
+      </div>
+      <h1 class="screen-title">ชำระเงินสำเร็จ</h1>
+      <p class="status-lead">ประตูปลดล็อกแล้ว หยิบน้ำได้เลย</p>
+      <p class="screen-sub">กรุณาปิดประตูให้สนิทหลังหยิบน้ำ</p>
+      <p class="countdown-note">กลับหน้าแรกใน <strong class="countdown">8</strong> วินาที</p>
+    </div>
+  </section>
+
+  <!-- ⑤ หมดเวลา -->
+  <section class="view screen" id="view-expired" aria-label="หมดเวลาชำระเงิน" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <div class="status-icon is-warn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v5l3 2"/>
+        </svg>
+      </div>
+      <h1 class="screen-title">หมดเวลาชำระเงิน</h1>
+      <p class="status-lead">คำสั่งซื้อนี้ถูกยกเลิกแล้ว ประตูจะไม่ปลดล็อก</p>
+      <p class="screen-sub">หากโอนเงินไปแล้ว กรุณาติดต่อเจ้าของร้าน</p>
+      <button type="button" class="cta-button home-button">กลับหน้าแรก</button>
+      <p class="countdown-note">กลับหน้าแรกอัตโนมัติใน <strong class="countdown">10</strong> วินาที</p>
+    </div>
+  </section>
+
+  <!-- ⑥ ยกเลิก -->
+  <section class="view screen" id="view-cancelled" aria-label="ยกเลิกคำสั่งซื้อแล้ว" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <div class="status-icon is-neutral">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+      </div>
+      <h1 class="screen-title">ยกเลิกคำสั่งซื้อแล้ว</h1>
+      <p class="status-lead">ยังไม่มีการเรียกเก็บเงิน</p>
+      <button type="button" class="cta-button home-button">กลับหน้าแรก</button>
+      <p class="countdown-note">กลับหน้าแรกอัตโนมัติใน <strong class="countdown">5</strong> วินาที</p>
+    </div>
+  </section>
+
+  <!-- ⑦ ผิดพลาด -->
+  <section class="view screen" id="view-error" aria-label="ทำรายการไม่สำเร็จ" hidden>
+    <header class="screen-header"><span class="brand brand-sm">ChillSip</span></header>
+    <div class="screen-body">
+      <div class="status-icon is-error">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.5L2.8 19.5h18.4z"/>
+          <path d="M12 10v4"/>
+          <path d="M12 17h.01"/>
+        </svg>
+      </div>
+      <h1 class="screen-title">ทำรายการไม่สำเร็จ</h1>
+      <p class="status-lead">ระบบขัดข้องชั่วคราว</p>
+      <p class="screen-sub">ยังไม่มีการเรียกเก็บเงิน กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ กรุณาติดต่อเจ้าของร้าน</p>
+      <button type="button" class="cta-button home-button">กลับไปเลือกน้ำ</button>
+    </div>
+  </section>
+
+  <!-- ปุ่มทดสอบ: แสดงเฉพาะเมื่อเปิดด้วย ?demo=1 และใช้ข้อมูลจำลอง -->
+  <div class="demo-panel" id="demoPanel" hidden>
+    <span class="demo-title">โหมดทดสอบ</span>
+    <button type="button" data-demo="paid">เงินเข้าแล้ว</button>
+    <button type="button" data-demo="one-minute">เหลือ 1 นาที</button>
+    <button type="button" data-demo="expire">หมดเวลา</button>
+    <button type="button" data-demo="server-error">ระบบขัดข้อง</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <!-- เทมเพลตการ์ดน้ำ (app.js คัดลอกไปใช้) -->
+  <template id="drinkCardTemplate">
+    <article class="drink-card">
+      <div class="drink-image"></div>
+      <div class="drink-name-row">
+        <h3 class="drink-name"></h3>
+        <span class="sold-out-pill" hidden>หมด</span>
+      </div>
+      <p class="drink-price-line">
+        <span class="drink-size"></span>
+        <span class="dot">·</span>
+        <strong class="drink-price"></strong>
+      </p>
+      <div class="quantity-controls">
+        <button type="button" class="qty-button minus-button" data-step="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+        <span class="quantity-value">0</span>
+        <button type="button" class="qty-button plus-button" data-step="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
