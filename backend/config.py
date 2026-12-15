@@ -10,6 +10,13 @@ def _int(name, default):
     return int(os.environ.get(name, default))
 
 
+def _bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
 def load_config() -> dict:
     return {
         "DB_PATH": os.environ.get("CHILLSIP_DB", str(ROOT / "chillsip.db")),
@@ -21,6 +28,8 @@ def load_config() -> dict:
         # ว่าง = ปิดช่องทาง POST /api/orders/<id>/paid
         "PAYMENT_SECRET": os.environ.get("CHILLSIP_PAYMENT_SECRET", ""),
         "RELAY_PIN": _int("CHILLSIP_RELAY_PIN", 17),
+        # 1 = ขา relay กลับด้าน: ล็อกอยู่ = HIGH, ปลดล็อก = LOW (บอร์ด relay แบบ low-level trigger)
+        "RELAY_ACTIVE_LOW": _bool("CHILLSIP_RELAY_ACTIVE_LOW"),
         "DOOR_PIN": _int("CHILLSIP_DOOR_PIN", 27),
         "RELOCK_SECONDS": _int("CHILLSIP_RELOCK_SECONDS", 60),
         "HOST": os.environ.get("CHILLSIP_HOST", "0.0.0.0"),

@@ -123,13 +123,19 @@ class MockDoor(DoorLock):
 
 
 class GpioDoor(DoorLock):
-    """Raspberry Pi จริง: relay ที่ relay_pin, reed switch ที่ door_pin (ต่อลง GND, ใช้ pull-up)"""
+    """Raspberry Pi จริง: relay ที่ relay_pin, reed switch ที่ door_pin (ต่อลง GND, ใช้ pull-up)
 
-    def __init__(self, relay_pin: int, door_pin: int, relock_seconds: float = 60):
+    relay_active_low=False: ปลดล็อก = ขา HIGH, ล็อก = LOW
+    relay_active_low=True:  ปลดล็อก = ขา LOW,  ล็อก = HIGH (บอร์ด relay แบบ low-level trigger)
+    """
+
+    def __init__(self, relay_pin: int, door_pin: int, relock_seconds: float = 60,
+                 relay_active_low: bool = False):
         super().__init__(relock_seconds)
         from gpiozero import Button, OutputDevice  # มีเฉพาะบน Pi
 
-        self._relay = OutputDevice(relay_pin, active_high=True, initial_value=False)
+        # initial_value=False = เริ่มที่สถานะล็อก (active-low จึงตั้งขาเป็น HIGH ทันที)
+        self._relay = OutputDevice(relay_pin, active_high=not relay_active_low, initial_value=False)
         # แม่เหล็กอยู่ใกล้ (ประตูปิด) = วงจรต่อ = pressed
         self._sensor = Button(door_pin, pull_up=True, bounce_time=0.05)
         self._sensor.when_released = self._door_opened
@@ -152,5 +158,6 @@ def make_lock(config: dict) -> DoorLock:
     if kind == "mock":
         return MockDoor(relock_seconds=config["RELOCK_SECONDS"])
     if kind == "gpio":
-        return GpioDoor(config["RELAY_PIN"], config["DOOR_PIN"], relock_seconds=config["RELOCK_SECONDS"])
+        return GpioDoor(config["RELAY_PIN"], config["DOOR_PIN"], relock_seconds=config["RELOCK_SECONDS"],
+                        relay_active_low=config.get("RELAY_ACTIVE_LOW", False))
     raise ValueError(f"unknown CHILLSIP_LOCK: {kind!r} (use 'mock' or 'gpio')")
