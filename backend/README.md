@@ -48,6 +48,7 @@ python -m venv .venv
 | `CHILLSIP_PROMPTPAY_ID` | ว่าง | เบอร์มือถือ 10 หลัก หรือเลขประจำตัว 13 หลักของร้าน ว่างในโหมด `mock` = ใช้เลขตัวอย่าง `0812345678`; โหมด `gpio` **ต้องตั้ง** ไม่งั้น server ไม่ยอมเปิด |
 | `CHILLSIP_LOCK` | `mock` | `gpio` บน Pi จริง |
 | `CHILLSIP_RELAY_PIN` | `17` | ขา GPIO (BCM) ของ relay |
+| `CHILLSIP_RELAY_ACTIVE_LOW` | `0` | `1` = กลับด้านขา relay: ล็อกอยู่ = HIGH, ปลดล็อก = LOW ใช้กับบอร์ด relay แบบ low-level trigger หรือถ้าอยากให้ LED ติดตอนล็อก |
 | `CHILLSIP_DOOR_PIN` | `27` | ขา GPIO (BCM) ของ reed switch (ต่อลง GND) |
 | `CHILLSIP_RELOCK_SECONDS` | `60` | ล็อกกลับเองหลังปลดล็อกกี่วินาที |
 | `CHILLSIP_PAYMENT_SECRET` | ว่าง | รหัสลับของ `POST /api/orders/<id>/paid` ว่าง = ปิดช่องทางนี้ |

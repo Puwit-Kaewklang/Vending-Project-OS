@@ -90,3 +90,84 @@ def test_stale_door_close_does_not_relock_new_unlock():
     d._relock(stale, "door_closed")
     assert d.is_unlocked
     d.close()
+
+
+# ---------- GpioDoor กับ gpiozero ปลอม (เครื่องที่ไม่ใช่ Pi ไม่มี gpiozero) ----------
+class FakeOutputDevice:
+    def __init__(self, pin, active_high=True, initial_value=False):
+        self.pin = pin
+        self.active_high = active_high
+        self.value = initial_value
+
+    def on(self):
+        self.value = True
+
+    def off(self):
+        self.value = False
+
+    @property
+    def pin_high(self):
+        """ระดับไฟจริงที่ขา: active-low กลับด้านค่าที่สั่ง"""
+        return self.value if self.active_high else not self.value
+
+    def close(self):
+        pass
+
+
+class FakeButton:
+    def __init__(self, pin, pull_up=True, bounce_time=None):
+        self.when_pressed = None
+        self.when_released = None
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def fake_gpiozero(monkeypatch):
+    import sys
+    import types
+
+    mod = types.ModuleType("gpiozero")
+    mod.OutputDevice = FakeOutputDevice
+    mod.Button = FakeButton
+    monkeypatch.setitem(sys.modules, "gpiozero", mod)
+
+
+def _gpio_config(**extra):
+    cfg = {"LOCK": "gpio", "RELOCK_SECONDS": 60, "RELAY_PIN": 17, "DOOR_PIN": 27,
+           "RELAY_ACTIVE_LOW": False}
+    cfg.update(extra)
+    return cfg
+
+
+def test_gpio_active_high_pin_high_only_while_unlocked(fake_gpiozero):
+    lock = make_lock(_gpio_config())
+    assert lock._relay.pin_high is False
+    lock.unlock("manual")
+    assert lock._relay.pin_high is True
+    lock.lock("test")
+    assert lock._relay.pin_high is False
+    lock.close()
+
+
+def test_gpio_active_low_pin_high_while_locked(fake_gpiozero):
+    # ล็อกอยู่ = ขาเป็น HIGH (ไฟติด), ปลดล็อก = LOW (ไฟดับ)
+    lock = make_lock(_gpio_config(RELAY_ACTIVE_LOW=True))
+    assert lock._relay.pin_high is True
+    lock.unlock("manual")
+    assert lock._relay.pin_high is False
+    lock.lock("test")
+    assert lock._relay.pin_high is True
+    lock.close()
+
+
+def test_config_relay_active_low(monkeypatch):
+    from backend.config import load_config
+
+    monkeypatch.delenv("CHILLSIP_RELAY_ACTIVE_LOW", raising=False)
+    assert load_config()["RELAY_ACTIVE_LOW"] is False
+    monkeypatch.setenv("CHILLSIP_RELAY_ACTIVE_LOW", "1")
+    assert load_config()["RELAY_ACTIVE_LOW"] is True
+    monkeypatch.setenv("CHILLSIP_RELAY_ACTIVE_LOW", "0")
+    assert load_config()["RELAY_ACTIVE_LOW"] is False
