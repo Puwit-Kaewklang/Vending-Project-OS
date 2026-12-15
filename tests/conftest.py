@@ -52,3 +52,18 @@ def conn(app):
 
     with app.app_context():
         yield get_db()
+
+
+@pytest.fixture
+def door(app):
+    """ประตูจำลองของ app ที่จดว่าถูกปลดล็อกกี่ครั้ง"""
+    d = app.extensions["lock"]
+    d.unlocks = []
+    original = d.unlock
+
+    def recording_unlock(reason, order_id=None):
+        d.unlocks.append((reason, order_id))
+        original(reason, order_id)
+
+    d.unlock = recording_unlock
+    return d
