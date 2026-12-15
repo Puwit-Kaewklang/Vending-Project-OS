@@ -88,6 +88,13 @@
         <p class="table-empty" id="loadError" hidden>โหลดรายการน้ำไม่สำเร็จ</p>
       </div>
       <p class="order-hint" id="orderHint" hidden>จัดลำดับได้เมื่อเลือกตัวกรอง "ทั้งหมด"</p>
+
+      <!-- แก้สต็อกแล้วยังไม่บันทึก: กดยืนยันทีเดียวส่งทุกรายการ -->
+      <div class="stock-bar" id="stockBar" role="region" aria-label="สต็อกที่ยังไม่บันทึก" hidden>
+        <span class="stock-bar-text" id="stockBarText"></span>
+        <button type="button" class="text-button" id="stockCancel">ยกเลิก</button>
+        <button type="button" class="cta-button stock-confirm" id="stockConfirm">ยืนยันจำนวน</button>
+      </div>
     </main>
   </div>
 

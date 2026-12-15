@@ -701,3 +701,37 @@ tr.is-out .stock-input { color: #9AA0AE; }
 .side-unlock { background: var(--lime); color: var(--navy); }
 .side-unlock:hover { background: var(--lime-hover); color: var(--navy); }
 .side-unlock:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- สต็อกที่แก้แล้วยังไม่บันทึก ---------- */
+tr.is-changed td { background: #EAF0FF; }
+tr.is-changed .stock-input { border-color: var(--royal); }
+.col-stock .stock-change {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--royal);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 10px 10px 22px;
+  background: var(--navy);
+  color: var(--white);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(11, 15, 20, 0.25);
+}
+.stock-bar[hidden] { display: none; }
+.stock-bar-text { flex: 1; font-weight: 600; }
+.stock-bar .text-button { color: #C9CEDA; height: 44px; }
+.stock-bar .text-button:not(:disabled):hover { color: var(--white); }
+.stock-confirm { height: 44px; padding: 0 1.6em; border-radius: 999px; }
+.stock-bar button:disabled { opacity: 0.5; }
+body.has-stock-bar .toast { bottom: 96px; }
