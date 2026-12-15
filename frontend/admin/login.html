@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChillSip — เข้าสู่ระบบหลังบ้าน</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="login-brand">
+      <span class="brand">ChillSip</span>
+    </div>
+
+    <form id="loginForm" class="login-form" novalidate>
+      <h1 class="login-title">เข้าสู่ระบบ</h1>
+
+      <label class="field">
+        <span class="field-label">ชื่อผู้ใช้</span>
+        <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </label>
+
+      <label class="field">
+        <span class="field-label">รหัสผ่าน</span>
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+
+      <span class="field-error" id="loginError" role="alert"></span>
+
+      <button type="submit" class="solid-button login-submit" id="loginSubmit">เข้าสู่ระบบ</button>
+    </form>
+
+  </main>
+
+  <script src="login.js"></script>
+</body>
+</html>

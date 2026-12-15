@@ -1,0 +1,3 @@
+-r requirements.txt
+# gpiozero + lgpio มากับ Raspberry Pi OS แล้ว: สร้าง venv ด้วย --system-site-packages
+gpiozero>=2.0

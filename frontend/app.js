@@ -6,7 +6,7 @@
 // ---------- ตั้งค่า ----------
 // USE_MOCK = true  → ใช้ข้อมูลจำลองใน mock-store.js (ใช้ร่วมกับหน้า admin) ไม่ต้องมี backend
 // USE_MOCK = false → เรียก API ของ Flask (ดูส่วน "API" ด้านล่าง)
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 // ค่า 3 ตัวนี้มาจากหน้าตั้งค่าร้าน (A6) ตัวเลขด้านล่างใช้เมื่อโหลดค่าไม่ได้
 let shopName = "ChillSip";

@@ -6,7 +6,6 @@
 // USE_MOCK, $, request, showToast, confirmAction, apiGetSettings อยู่ใน common.js
 
 let lowStock = 3;             // สต็อก 1–lowStock = "ใกล้หมด" (อ่านจากหน้าตั้งค่าร้าน)
-const STOCK_SAVE_DELAY = 600; // หยุดกด −/+ แล้ว 0.6 วินาทีจึงบันทึก
 
 const LIMITS = {
   name: 40,
@@ -19,7 +18,8 @@ const LIMITS = {
 let drinks = [];        // ทุกรายการ รวมที่ปิดขาย เรียงตาม sort_order
 let filter = "all";
 let editingId = null;   // null = เพิ่มน้ำใหม่
-const stockTimers = new Map();
+const pendingStock = new Map(); // id → สต็อกก่อนแก้ (แก้บนจอแล้ว ยังไม่บันทึก)
+let savingStock = false;
 
 // ---------- อ้างอิง element ----------
 const rows = $("drinkRows");
@@ -44,6 +44,8 @@ const BOTTLE_ICON = `
      PUT  /api/admin/drinks/<id>   body: ฟิลด์ที่เปลี่ยน เช่น { stock } หรือ { is_active }
                                    ตอบ: drink หลังแก้
      PUT  /api/admin/drinks/order  body: { ids: [3, 1, 2, ...] }  ลำดับใหม่ทั้งชุด
+     PUT  /api/admin/drinks/stock  body: { changes: [{ id, delta }, ...] }  ส่วนต่างสต็อกหลายรายการ
+                                   ตอบ: [drink, ...] หลังแก้
    ========================================================= */
 async function apiListDrinks() {
   if (USE_MOCK) return structuredClone(await MockStore.getDrinks());
@@ -76,6 +78,21 @@ async function apiUpdateDrink(id, patch) {
     return structuredClone(d);
   }
   return request("PUT", `/api/admin/drinks/${id}`, patch);
+}
+
+async function apiAdjustStock(changes) {
+  if (USE_MOCK) {
+    const all = await MockStore.getDrinks();
+    const out = changes.map(({ id, delta }) => {
+      const d = all.find((x) => x.id === id);
+      if (!d) throw new Error("NOT_FOUND");
+      d.stock = Math.min(LIMITS.stock[1], Math.max(LIMITS.stock[0], d.stock + delta));
+      return structuredClone(d);
+    });
+    MockStore.saveDrinks(all);
+    return out;
+  }
+  return request("PUT", "/api/admin/drinks/stock", { changes });
 }
 
 async function apiSaveOrder(ids) {
@@ -133,6 +150,7 @@ function render() {
   const canReorder = filter === "all";
   rows.replaceChildren(...list.map((d, i) => buildRow(d, i, list.length, canReorder)));
 
+  renderStockBar();
   $("tableEmpty").hidden = list.length > 0 || !$("loadError").hidden;
   $("orderHint").hidden = canReorder || list.length === 0;
 }
@@ -181,8 +199,18 @@ function buildRow(d, index, total, canReorder) {
   const input = tr.querySelector(".stock-input");
   input.value = d.stock;
   input.setAttribute("aria-label", `สต็อก ${d.name}`);
-  tr.querySelector('[data-action="stock-down"]').disabled = d.stock <= LIMITS.stock[0];
-  tr.querySelector('[data-action="stock-up"]').disabled = d.stock >= LIMITS.stock[1];
+  tr.querySelector('[data-action="stock-down"]').disabled = savingStock || d.stock <= LIMITS.stock[0];
+  tr.querySelector('[data-action="stock-up"]').disabled = savingStock || d.stock >= LIMITS.stock[1];
+  input.disabled = savingStock;
+  if (pendingStock.has(d.id)) {
+    const from = pendingStock.get(d.id);
+    const diff = d.stock - from;
+    tr.classList.add("is-changed");
+    const note = document.createElement("span");
+    note.className = "stock-change";
+    note.textContent = `เดิม ${from} → ${diff > 0 ? "+" : "−"}${Math.abs(diff)}`;
+    tr.querySelector(".col-stock").appendChild(note);
+  }
 
   // เปิด/ปิดขาย
   const sw = tr.querySelector(".switch");
@@ -224,37 +252,70 @@ rows.addEventListener("change", (e) => {
     setTimeout(() => e.target.classList.remove("is-invalid"), 1200);
     return;
   }
-  changeStock(id, n, 0);
+  changeStock(id, n);
 });
 rows.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.classList.contains("stock-input")) e.target.blur();
 });
 
-/* ---------- สต็อก: แสดงผลทันที บันทึกเมื่อหยุดกด ---------- */
-function changeStock(id, value, delay = STOCK_SAVE_DELAY) {
+/* ---------- สต็อก: แก้บนจอก่อน บันทึกทีเดียวเมื่อกด "ยืนยันจำนวน" ---------- */
+function changeStock(id, value) {
+  if (savingStock) return;
   const d = findDrink(id);
   const next = Math.min(LIMITS.stock[1], Math.max(LIMITS.stock[0], value));
-  if (!stockTimers.has(id)) stockTimers.set(id, { from: d.stock, timer: null });
+  if (!pendingStock.has(id)) pendingStock.set(id, d.stock);
   d.stock = next;
+  if (pendingStock.get(id) === next) pendingStock.delete(id); // กดไปกลับจนเท่าเดิม
   render();
-
-  const pending = stockTimers.get(id);
-  clearTimeout(pending.timer);
-  pending.timer = setTimeout(async () => {
-    stockTimers.delete(id);
-    if (pending.from === next) return; // กดไปกลับจนเท่าเดิม ไม่ต้องบันทึก
-    try {
-      const saved = await apiUpdateDrink(id, { stock: next });
-      Object.assign(d, saved);
-      showToast(`บันทึกแล้ว: ${d.name} สต็อก ${pending.from} → ${saved.stock}`);
-    } catch (err) {
-      console.error("บันทึกสต็อกไม่สำเร็จ:", err);
-      d.stock = pending.from;
-      showToast("บันทึกสต็อกไม่สำเร็จ กรุณาลองใหม่");
-    }
-    render();
-  }, delay);
 }
+
+function renderStockBar() {
+  const n = pendingStock.size;
+  $("stockBar").hidden = n === 0;
+  document.body.classList.toggle("has-stock-bar", n > 0);
+  $("stockBarText").textContent = `แก้สต็อก ${n} รายการ (ยังไม่บันทึก)`;
+  $("stockConfirm").disabled = savingStock;
+  $("stockCancel").disabled = savingStock;
+}
+
+// เก็บค่าที่ server ตอบ แต่ไม่ทับสต็อกที่แก้ค้างไว้บนจอ
+function applySaved(d, saved) {
+  const local = d.stock;
+  Object.assign(d, saved);
+  if (pendingStock.has(d.id)) d.stock = local;
+}
+
+$("stockCancel").addEventListener("click", () => {
+  for (const [id, from] of pendingStock) findDrink(id).stock = from;
+  pendingStock.clear();
+  render();
+});
+
+$("stockConfirm").addEventListener("click", async () => {
+  if (savingStock || pendingStock.size === 0) return;
+  const changes = [...pendingStock].map(([id, from]) => ({ id, delta: findDrink(id).stock - from }));
+  savingStock = true;
+  render();
+  try {
+    const saved = await apiAdjustStock(changes);
+    pendingStock.clear();
+    for (const s of saved) Object.assign(findDrink(s.id), s);
+    showToast(`บันทึกสต็อก ${saved.length} รายการแล้ว`);
+  } catch (err) {
+    console.error("บันทึกสต็อกไม่สำเร็จ:", err);
+    showToast("บันทึกสต็อกไม่สำเร็จ กรุณาลองใหม่");
+  } finally {
+    savingStock = false;
+    render();
+  }
+});
+
+// มีสต็อกที่ยังไม่บันทึก → เบราว์เซอร์ถามก่อนปิดหรือออกจากหน้า
+window.addEventListener("beforeunload", (e) => {
+  if (pendingStock.size === 0) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
 
 /* ---------- เปิด/ปิดขาย ---------- */
 async function toggleActive(id) {
@@ -269,7 +330,7 @@ async function toggleActive(id) {
     if (!ok) return;
   }
   try {
-    Object.assign(d, await apiUpdateDrink(id, { is_active: turnOn }));
+    applySaved(d, await apiUpdateDrink(id, { is_active: turnOn }));
     showToast(turnOn ? `เปิดขาย ${d.name} แล้ว` : `ปิดขาย ${d.name} แล้ว`);
   } catch (err) {
     console.error("เปลี่ยนสถานะไม่สำเร็จ:", err);
@@ -329,6 +390,7 @@ drinkForm.addEventListener("submit", async (e) => {
     if (editingId) {
       const d = findDrink(editingId);
       Object.assign(d, await apiUpdateDrink(editingId, data));
+      pendingStock.delete(d.id); // บันทึกสต็อกจากหน้าต่างนี้แล้ว
       showToast(`บันทึก ${d.name} แล้ว`);
     } else {
       const d = await apiCreateDrink(data);
@@ -400,7 +462,7 @@ if (USE_MOCK) {
   window.onMockReset = loadDrinks;
   window.addEventListener("storage", (e) => {
     const watched = e.key === MockStore.KEY || e.key === MockStore.SETTINGS_KEY;
-    if (watched && stockTimers.size === 0) loadDrinks();
+    if (watched && pendingStock.size === 0) loadDrinks();
   });
 }
 
