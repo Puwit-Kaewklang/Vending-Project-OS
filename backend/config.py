@@ -25,6 +25,8 @@ def load_config() -> dict:
         "RELOCK_SECONDS": _int("CHILLSIP_RELOCK_SECONDS", 60),
         "HOST": os.environ.get("CHILLSIP_HOST", "0.0.0.0"),
         "PORT": _int("CHILLSIP_PORT", 8000),
+        # ว่าง = โฟลเดอร์ images/ ข้างไฟล์ฐานข้อมูล
+        "IMAGES_DIR": os.environ.get("CHILLSIP_IMAGES_DIR", ""),
         "FRONTEND_DIR": str(ROOT / "frontend"),
         "SEED_PATH": str(ROOT / "frontend" / "drinks.json"),
     }

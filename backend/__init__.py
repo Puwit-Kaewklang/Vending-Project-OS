@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import logging
+import os
 import posixpath
 import threading
 from datetime import timedelta
 from urllib.parse import quote
 
-from flask import Flask, redirect, request, send_from_directory
+from flask import Flask, abort, redirect, request, send_from_directory
 
-from . import auth, db
+from . import auth, db, images
 from .config import load_config
 from .errors import register_error_handlers
 from .events import log_event
@@ -22,12 +23,14 @@ from .timeutil import utcnow
 def create_app(config: dict | None = None) -> Flask:
     cfg = load_config()
     cfg.update(config or {})
+    if not cfg.get("IMAGES_DIR"):
+        cfg["IMAGES_DIR"] = os.path.join(os.path.dirname(os.path.abspath(cfg["DB_PATH"])), "images")
 
     _check_promptpay(cfg)
 
     app = Flask(__name__, static_folder=None)
     app.config.update(cfg)
-    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # รูป QR LINE ใน settings ~30–50 KB
+    app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # รูปน้ำ ≤ 1 MB เป็น base64 ~1.4 MB
     app.config["JSON_AS_ASCII"] = False
     app.json.ensure_ascii = False
     app.config.setdefault("CLOCK", utcnow)
@@ -79,7 +82,7 @@ def _needs_login(path: str) -> bool:
     return not (norm.endswith(ADMIN_PUBLIC_SUFFIXES) and path == norm)
 
 
-DEMO_PROMPTPAY_ID = "0812345678"
+DEMO_PROMPTPAY_ID = "0930644418"
 
 
 def _check_promptpay(cfg: dict) -> None:
@@ -120,6 +123,13 @@ def _register_static(app: Flask) -> None:
     def login_redirect():
         target = request.full_path.rstrip("?")
         return redirect(f"/admin/login.html?next={quote(target, safe='')}")
+
+    @app.get("/images/<name>")
+    def drink_image(name):
+        # รูปน้ำ (หน้าตู้ใช้ ไม่ต้องล็อกอิน) — รับเฉพาะชื่อไฟล์ที่ระบบสร้าง
+        if not images.NAME_RE.match(name):
+            abort(404)
+        return send_from_directory(app.config["IMAGES_DIR"], name, max_age=86400)
 
     @app.get("/admin/")
     def admin_index():
