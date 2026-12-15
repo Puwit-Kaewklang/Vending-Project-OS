@@ -1,0 +1,56 @@
+"""ChillSip backend: Flask + SQLite บน Raspberry Pi"""
+
+from __future__ import annotations
+
+import logging
+
+from flask import Flask, send_from_directory
+
+from . import db
+from .config import load_config
+from .errors import register_error_handlers
+from .timeutil import utcnow
+
+
+def create_app(config: dict | None = None) -> Flask:
+    cfg = load_config()
+    cfg.update(config or {})
+
+    app = Flask(__name__, static_folder=None)
+    app.config.update(cfg)
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # รูป QR LINE ใน settings ~30–50 KB
+    app.config["JSON_AS_ASCII"] = False
+    app.json.ensure_ascii = False
+    app.config.setdefault("CLOCK", utcnow)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    conn = db.connect(app.config["DB_PATH"])
+    try:
+        db.init_db(conn, app.config["SEED_PATH"])
+    finally:
+        conn.close()
+    app.teardown_appcontext(db.close_db)
+
+    register_error_handlers(app)
+    _register_static(app)
+    return app
+
+
+def _register_static(app: Flask) -> None:
+    frontend = app.config["FRONTEND_DIR"]
+
+    @app.get("/")
+    def index():
+        return send_from_directory(frontend, "index.html")
+
+    @app.get("/admin/")
+    def admin_index():
+        return send_from_directory(frontend, "admin/index.html")
+
+    @app.get("/<path:path>")
+    def static_file(path):
+        if path.startswith("api/"):
+            from werkzeug.exceptions import NotFound
+            raise NotFound()
+        return send_from_directory(frontend, path)

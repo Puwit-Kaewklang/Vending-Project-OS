@@ -1,0 +1,29 @@
+"""ค่าตั้งฝั่ง server อ่านจาก environment variable (ตั้งใน /etc/chillsip.env บน Pi)"""
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _int(name, default):
+    return int(os.environ.get(name, default))
+
+
+def load_config() -> dict:
+    return {
+        "DB_PATH": os.environ.get("CHILLSIP_DB", str(ROOT / "chillsip.db")),
+        # เลข PromptPay เต็ม อยู่ที่ server เท่านั้น ห้ามส่งไปหน้าเว็บ
+        "PROMPTPAY_ID": os.environ.get("CHILLSIP_PROMPTPAY_ID", "0812345678"),
+        # mock = ไม่มีฮาร์ดแวร์ (โน้ตบุ๊ก), gpio = Raspberry Pi จริง
+        "LOCK": os.environ.get("CHILLSIP_LOCK", "mock"),
+        # ว่าง = ปิดช่องทาง POST /api/orders/<id>/paid
+        "PAYMENT_SECRET": os.environ.get("CHILLSIP_PAYMENT_SECRET", ""),
+        "RELAY_PIN": _int("CHILLSIP_RELAY_PIN", 17),
+        "DOOR_PIN": _int("CHILLSIP_DOOR_PIN", 27),
+        "RELOCK_SECONDS": _int("CHILLSIP_RELOCK_SECONDS", 60),
+        "HOST": os.environ.get("CHILLSIP_HOST", "0.0.0.0"),
+        "PORT": _int("CHILLSIP_PORT", 8000),
+        "FRONTEND_DIR": str(ROOT / "frontend"),
+        "SEED_PATH": str(ROOT / "frontend" / "drinks.json"),
+    }

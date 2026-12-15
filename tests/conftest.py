@@ -1,0 +1,54 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from backend import create_app
+
+
+class FakeClock:
+    """นาฬิกาปลอมสำหรับ test: เลื่อนเวลาได้ด้วย advance()"""
+
+    def __init__(self, start=None):
+        self.now = start or datetime(2026, 12, 15, 3, 0, 0, tzinfo=timezone.utc)
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now = self.now + timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock():
+    return FakeClock()
+
+
+@pytest.fixture
+def app(tmp_path, clock):
+    app = create_app({
+        "DB_PATH": str(tmp_path / "t.db"),
+        "LOCK": "mock",
+        "PAYMENT_SECRET": "s3cret",
+        "PROMPTPAY_ID": "0812345678",
+        "RELOCK_SECONDS": 60,
+    })
+    app.config["CLOCK"] = clock
+    app.config["TESTING"] = True
+    yield app
+    lock = app.extensions.get("lock")
+    if lock is not None:
+        lock.close()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+@pytest.fixture
+def conn(app):
+    """การเชื่อมต่อฐานข้อมูลภายใน app context"""
+    from backend.db import get_db
+
+    with app.app_context():
+        yield get_db()
