@@ -76,6 +76,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* ---------- หัวหน้า ---------- */
 .page { padding: var(--pad); min-width: 0; }
+/* จอกว้าง: เนื้อหาทุกหน้ากว้างไม่เกิน 980px และอยู่กึ่งกลาง (หน้าตั้งค่าร้านใช้ #settingsForm) */
+#page-drinks > *,
+#page-orders > * { max-width: 980px; margin-inline: auto; }
 
 .page-head {
   display: flex;
