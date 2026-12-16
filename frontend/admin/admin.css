@@ -93,9 +93,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .page-sub { color: var(--muted); margin-top: 2px; }
 
-.add-button,
-.save-button,
-.head-actions .text-button {
+.add-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -346,15 +344,70 @@ tr.is-out .stock-input { color: #9AA0AE; }
 /* =========================================================
    A6 ตั้งค่าร้าน
    ========================================================= */
-.head-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.save-button { min-width: 8em; justify-content: center; }
-.save-button:disabled { opacity: 0.45; cursor: default; }
-.head-actions .text-button:disabled { opacity: 0.4; cursor: default; }
 
-/* ฟอร์มตั้งค่าเป็นคอลัมน์เดียว อ่านง่ายจากบนลงล่าง ปุ่มบันทึกอยู่ชิดขวาของฟอร์ม */
-#settingsForm { max-width: 760px; }
-.settings-grid { display: flex; flex-direction: column; gap: clamp(14px, 1.4vw, 20px); }
-.settings-grid[hidden] { display: none; }
+/* ฟอร์มตั้งค่าแยก 3 แท็บ เห็นทีละหมวด ปุ่มบันทึกเป็นแถบด้านล่าง (ขึ้นเฉพาะตอนแก้) */
+#settingsForm { max-width: 980px; margin-inline: auto; } /* จอกว้าง: ฟอร์มอยู่กึ่งกลาง ที่ว่างแบ่งเท่ากันสองข้าง */
+#settingsBody[hidden] { display: none; }
+
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: clamp(14px, 1.6vw, 22px);
+  border-bottom: 1px solid var(--royal-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.settings-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px clamp(12px, 1.2vw, 18px);
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.settings-tab:hover { color: var(--ink); }
+.settings-tab.is-active { color: var(--royal); border-bottom-color: var(--royal); }
+.settings-tab:focus-visible { outline: 2px solid var(--royal); outline-offset: -2px; border-radius: 8px 8px 0 0; }
+.tab-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--warn); }
+.tab-dot[hidden] { display: none; }
+
+.settings-panel[hidden] { display: none; }
+/* แท็บร้านและการขาย: การ์ด 2 ใบวางคู่กัน จอแคบเรียงลงมาเอง */
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: clamp(14px, 1.4vw, 20px);
+  align-items: stretch; /* การ์ดในแถวเดียวกันสูงเท่ากัน ด้านล่างเสมอกัน */
+}
+/* ชื่อร้าน (ไม่เกิน 30 ตัว) และ PromptPay ไม่ต้องยืดเต็มการ์ด ให้เข้าชุดกับช่องตัวเลขในการ์ดข้าง ๆ */
+#panel-shop .field input[type="text"],
+#panel-shop .readonly-value { width: min(100%, 16em); }
+/* แท็บช่องทางติดต่อ: ข้อความ/LINE ID ด้านซ้าย รูป QR ด้านขวา */
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px clamp(18px, 2.4vw, 36px);
+  align-items: start;
+}
+.contact-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.instant-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--royal-soft);
+  color: var(--royal);
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* แถบบันทึก: ใช้หน้าตาเดียวกับแถบ "ยืนยันจำนวน" (.stock-bar) */
+.save-bar { margin-top: clamp(16px, 2vw, 24px); }
 
 .settings-card {
   background: var(--white);

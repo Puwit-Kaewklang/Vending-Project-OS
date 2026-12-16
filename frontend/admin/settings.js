@@ -16,15 +16,55 @@ const FIELDS = {
   low_stock_threshold: { type: "int", range: [1, 20] },
 };
 
+// แต่ละฟิลด์อยู่แท็บไหน (ใช้กับจุดบอกว่าแท็บมีการแก้ และพาไปแท็บที่มีช่องผิด)
+const FIELD_TAB = {
+  shop_name: "shop", payment_timeout_min: "shop", max_items: "shop", low_stock_threshold: "shop",
+  contact_text: "contact", line_id: "contact",
+};
+const TABS = ["shop", "contact", "telegram"];
+
 const QR_MAX_FILE = 5 * 1024 * 1024; // ไฟล์ต้นฉบับไม่เกิน 5 MB
 const QR_SIZE = 360;                 // ย่อรูปให้ด้านยาวสุด 360px ก่อนเก็บ
 
 const form = $("settingsForm");
 const saveButton = $("saveSettings");
 const discardButton = $("discardChanges");
+const saveBar = $("saveBar");
 let saved = null;     // ค่าที่บันทึกอยู่ตอนนี้ (ใช้เทียบว่ามีการแก้หรือยัง)
 let qrDraft;          // undefined = ไม่ได้แตะรูป, null = ลบรูป, string = รูปใหม่ (data URL)
 let saving = false;
+
+/* ---------- แท็บ ----------
+   จำแท็บที่เปิดไว้ใน URL (#shop / #contact / #telegram) รีเฟรชแล้วอยู่แท็บเดิม */
+function showTab(name, focus = false) {
+  if (!TABS.includes(name)) name = "shop";
+  for (const tab of document.querySelectorAll(".settings-tab")) {
+    const on = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", on);
+    tab.tabIndex = on ? 0 : -1;
+    tab.classList.toggle("is-active", on);
+    if (on && focus) tab.focus();
+  }
+  for (const t of TABS) $(`panel-${t}`).hidden = t !== name;
+  history.replaceState(null, "", `#${name}`);
+}
+
+$("settingsTabs").addEventListener("click", (e) => {
+  const tab = e.target.closest(".settings-tab");
+  if (tab) showTab(tab.dataset.tab);
+});
+
+// คีย์บอร์ด: ลูกศรซ้าย/ขวา, Home, End สลับแท็บ
+$("settingsTabs").addEventListener("keydown", (e) => {
+  const i = TABS.indexOf(document.activeElement?.dataset?.tab);
+  if (i < 0) return;
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  showTab(TABS[(next + TABS.length) % TABS.length], true);
+});
+
+showTab(location.hash.slice(1));
 
 /* ---------- โหลด ---------- */
 async function loadSettings() {
@@ -143,22 +183,41 @@ function showErrors(errors, focus = true) {
     form.elements[key].classList.toggle("is-invalid", Boolean(errors[key]));
   }
   const first = Object.keys(errors)[0];
-  if (focus && first) form.elements[first].focus();
+  if (focus && first) {
+    showTab(FIELD_TAB[first]); // ช่องที่ผิดอาจอยู่อีกแท็บ
+    form.elements[first].focus();
+  }
 }
 
 /* ---------- มีการแก้หรือยัง ---------- */
-function isDirty() {
-  if (!saved) return false;
-  const fieldChanged = Object.keys(FIELDS).some(
+// รายชื่อสิ่งที่แก้แล้วยังไม่บันทึก (ชื่อฟิลด์ + "line_qr" ถ้าเปลี่ยนรูป)
+function changedKeys() {
+  if (!saved) return [];
+  const keys = Object.keys(FIELDS).filter(
     (key) => String(form.elements[key].value).trim() !== String(saved[key] ?? "")
   );
-  return fieldChanged || currentQr() !== (saved.line_qr ?? null);
+  if (currentQr() !== (saved.line_qr ?? null)) keys.push("line_qr");
+  return keys;
 }
 
+const isDirty = () => changedKeys().length > 0;
+
+// แถบบันทึกด้านล่างขึ้นเฉพาะตอนมีการแก้ + จุดที่แท็บที่มีการแก้
 function updateDirty() {
-  const dirty = isDirty();
-  saveButton.disabled = !dirty || saving;
-  discardButton.disabled = !dirty || saving;
+  const keys = changedKeys();
+  const n = keys.length;
+  saveBar.hidden = n === 0;
+  document.body.classList.toggle("has-stock-bar", n > 0); // ยก toast ขึ้นพ้นแถบ
+  $("saveBarText").textContent = `แก้ไข ${n} รายการ ยังไม่บันทึก`;
+  saveButton.disabled = saving;
+  discardButton.disabled = saving;
+  saveButton.textContent = saving ? "กำลังบันทึก…" : "บันทึก";
+
+  const dirtyTabs = new Set(keys.map((k) => FIELD_TAB[k] || "contact")); // line_qr อยู่แท็บติดต่อ
+  for (const tab of document.querySelectorAll(".settings-tab")) {
+    const dot = tab.querySelector(".tab-dot");
+    if (dot) dot.hidden = !dirtyTabs.has(tab.dataset.tab);
+  }
 }
 
 form.addEventListener("input", (e) => {
