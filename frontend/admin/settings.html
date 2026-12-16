@@ -55,146 +55,167 @@
             <h1 class="page-title">ตั้งค่าร้าน</h1>
             <p class="page-sub">บันทึกแล้วหน้าตู้เปลี่ยนตามทันที</p>
           </div>
-          <div class="head-actions">
-            <button type="button" class="text-button" id="discardChanges" disabled>ยกเลิกการแก้ไข</button>
-            <button type="submit" class="cta-button save-button" id="saveSettings" disabled>บันทึก</button>
-          </div>
         </header>
 
         <p class="table-empty settings-error" id="loadError" hidden>โหลดค่าตั้งร้านไม่สำเร็จ</p>
 
-        <div class="settings-grid" id="settingsBody">
+        <div id="settingsBody">
+          <!-- แท็บแยกหมวด: จุดเล็กข้างชื่อแท็บ = แท็บนั้นมีค่าที่แก้แล้วยังไม่บันทึก -->
+          <div class="settings-tabs" role="tablist" aria-label="หมวดการตั้งค่า" id="settingsTabs">
+            <button type="button" role="tab" class="settings-tab" id="tab-shop" data-tab="shop" aria-controls="panel-shop" aria-selected="true">
+              ร้านและการขาย <span class="tab-dot" hidden aria-label="มีการแก้ไข"></span>
+            </button>
+            <button type="button" role="tab" class="settings-tab" id="tab-contact" data-tab="contact" aria-controls="panel-contact" aria-selected="false" tabindex="-1">
+              ช่องทางติดต่อ <span class="tab-dot" hidden aria-label="มีการแก้ไข"></span>
+            </button>
+            <button type="button" role="tab" class="settings-tab" id="tab-telegram" data-tab="telegram" aria-controls="panel-telegram" aria-selected="false" tabindex="-1">
+              แจ้งเตือน Telegram
+            </button>
+          </div>
 
-          <!-- ข้อมูลร้าน -->
-          <section class="settings-card" aria-labelledby="secShop">
-            <h2 class="settings-title" id="secShop">ข้อมูลร้าน</h2>
+          <!-- แท็บ 1: ร้านและการขาย -->
+          <div class="settings-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop">
+            <div class="panel-grid">
+              <section class="settings-card" aria-labelledby="secShop">
+                <h2 class="settings-title" id="secShop">ข้อมูลร้าน</h2>
 
-            <label class="field">
-              <span class="field-label">ชื่อร้าน</span>
-              <input type="text" name="shop_name" maxlength="30" autocomplete="off">
-              <span class="field-help">แสดงเป็นหัวข้อบนหน้าตู้ ยาวไม่เกิน 30 ตัวอักษร</span>
-              <span class="field-error" data-for="shop_name"></span>
-            </label>
-          </section>
+                <label class="field">
+                  <span class="field-label">ชื่อร้าน</span>
+                  <input type="text" name="shop_name" maxlength="30" autocomplete="off">
+                  <span class="field-help">แสดงเป็นหัวข้อบนหน้าตู้ ยาวไม่เกิน 30 ตัวอักษร</span>
+                  <span class="field-error" data-for="shop_name"></span>
+                </label>
 
-          <!-- การชำระเงิน -->
-          <section class="settings-card" aria-labelledby="secPay">
-            <h2 class="settings-title" id="secPay">การชำระเงิน</h2>
-
-            <div class="field">
-              <span class="field-label">PromptPay ID</span>
-              <div class="readonly-value">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                <span id="promptpayMasked">—</span>
-              </div>
-              <span class="field-help">เงินจากลูกค้าเข้าบัญชีนี้ ตั้งที่ server เท่านั้น (CHILLSIP_PROMPTPAY_ID)</span>
-            </div>
-
-            <label class="field">
-              <span class="field-label">เวลาชำระเงิน</span>
-              <span class="input-unit">
-                <input type="number" name="payment_timeout_min" min="1" max="15" step="1" inputmode="numeric">
-                <span>นาที</span>
-              </span>
-              <span class="field-help">ลูกค้าต้องสแกนจ่ายภายในเวลานี้ (1–15 นาที) เตือนเมื่อเหลือ 1 นาที</span>
-              <span class="field-error" data-for="payment_timeout_min"></span>
-            </label>
-          </section>
-
-          <!-- ช่องทางติดต่อร้าน -->
-          <section class="settings-card" aria-labelledby="secContact">
-            <h2 class="settings-title" id="secContact">ช่องทางติดต่อร้าน</h2>
-            <p class="public-warn">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg>
-              ทุกอย่างในส่วนนี้แสดงบนตู้ให้ทุกคนเห็น ควรใช้ LINE ของร้าน ไม่ใช่บัญชีส่วนตัว
-            </p>
-
-            <label class="field">
-              <span class="field-label">ข้อความติดต่อ</span>
-              <input type="text" name="contact_text" maxlength="80" autocomplete="off" placeholder="ส่งสลิปหรือแจ้งปัญหาได้ที่ LINE ร้าน">
-              <span class="field-help">แสดงคู่กับ LINE ID บนตู้ ยาวไม่เกิน 80 ตัวอักษร เว้นว่างได้</span>
-              <span class="field-error" data-for="contact_text"></span>
-            </label>
-
-            <label class="field">
-              <span class="field-label">LINE ID</span>
-              <input type="text" name="line_id" maxlength="21" autocomplete="off" placeholder="@chillsip" spellcheck="false">
-              <span class="field-help">LINE Official Account ขึ้นต้นด้วย @ เว้นว่างได้</span>
-              <span class="field-error" data-for="line_id"></span>
-            </label>
-
-            <div class="field">
-              <span class="field-label">รูป QR เพิ่มเพื่อน LINE</span>
-              <div class="qr-upload">
-                <div class="qr-preview" id="qrPreview">
-                  <span class="qr-empty" id="qrEmpty">ยังไม่มีรูป</span>
-                  <img id="qrImage" alt="QR เพิ่มเพื่อน LINE ของร้าน" hidden>
+                <div class="field">
+                  <span class="field-label">PromptPay ID</span>
+                  <div class="readonly-value">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    <span id="promptpayMasked">—</span>
+                  </div>
+                  <span class="field-help">เงินจากลูกค้าเข้าบัญชีนี้ ตั้งที่ server เท่านั้น</span>
                 </div>
-                <div class="qr-actions">
-                  <label class="outline-pill file-pill">
-                    <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp">
-                    <span id="qrPick">เลือกรูป</span>
+              </section>
+
+              <section class="settings-card" aria-labelledby="secSale">
+                <h2 class="settings-title" id="secSale">การขาย</h2>
+
+                <label class="field">
+                  <span class="field-label">เวลาชำระเงิน</span>
+                  <span class="input-unit">
+                    <input type="number" name="payment_timeout_min" min="1" max="15" step="1" inputmode="numeric">
+                    <span>นาที</span>
+                  </span>
+                  <span class="field-help">ลูกค้าต้องสแกนจ่ายภายในเวลานี้ (1–15 นาที) เตือนเมื่อเหลือ 1 นาที</span>
+                  <span class="field-error" data-for="payment_timeout_min"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">ขวดสูงสุดต่อครั้ง</span>
+                  <span class="input-unit">
+                    <input type="number" name="max_items" min="1" max="20" step="1" inputmode="numeric">
+                    <span>ขวด</span>
+                  </span>
+                  <span class="field-help">ลูกค้าเลือกได้รวมไม่เกินจำนวนนี้ต่อคำสั่งซื้อ (1–20 ขวด)</span>
+                  <span class="field-error" data-for="max_items"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">เกณฑ์ "ใกล้หมด"</span>
+                  <span class="input-unit">
+                    <input type="number" name="low_stock_threshold" min="1" max="20" step="1" inputmode="numeric">
+                    <span>ขวด</span>
+                  </span>
+                  <span class="field-help">น้ำที่เหลือไม่เกินจำนวนนี้ขึ้นป้าย "ใกล้หมด" ในหน้าจัดการน้ำ (1–20 ขวด)</span>
+                  <span class="field-error" data-for="low_stock_threshold"></span>
+                </label>
+              </section>
+            </div>
+          </div>
+
+          <!-- แท็บ 2: ช่องทางติดต่อร้าน (แสดงบนตู้) -->
+          <div class="settings-panel" role="tabpanel" id="panel-contact" aria-labelledby="tab-contact" hidden>
+            <section class="settings-card" aria-labelledby="secContact">
+              <h2 class="settings-title" id="secContact">ช่องทางติดต่อร้าน</h2>
+              <p class="public-warn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg>
+                ทุกอย่างในส่วนนี้แสดงบนตู้ให้ทุกคนเห็น ควรใช้ LINE ของร้าน ไม่ใช่บัญชีส่วนตัว
+              </p>
+
+              <div class="contact-grid">
+                <div class="contact-fields">
+                  <label class="field">
+                    <span class="field-label">ข้อความติดต่อ</span>
+                    <input type="text" name="contact_text" maxlength="80" autocomplete="off" placeholder="ส่งสลิปหรือแจ้งปัญหาได้ที่ LINE ร้าน">
+                    <span class="field-help">แสดงคู่กับ LINE ID บนตู้ ยาวไม่เกิน 80 ตัวอักษร เว้นว่างได้</span>
+                    <span class="field-error" data-for="contact_text"></span>
                   </label>
-                  <button type="button" class="text-button qr-remove" id="qrRemove" hidden>ลบรูป</button>
+
+                  <label class="field">
+                    <span class="field-label">LINE ID</span>
+                    <input type="text" name="line_id" maxlength="21" autocomplete="off" placeholder="@chillsip" spellcheck="false">
+                    <span class="field-help">LINE Official Account ขึ้นต้นด้วย @ เว้นว่างได้</span>
+                    <span class="field-error" data-for="line_id"></span>
+                  </label>
+                </div>
+
+                <div class="field">
+                  <span class="field-label">รูป QR เพิ่มเพื่อน LINE</span>
+                  <div class="qr-upload">
+                    <div class="qr-preview" id="qrPreview">
+                      <span class="qr-empty" id="qrEmpty">ยังไม่มีรูป</span>
+                      <img id="qrImage" alt="QR เพิ่มเพื่อน LINE ของร้าน" hidden>
+                    </div>
+                    <div class="qr-actions">
+                      <label class="outline-pill file-pill">
+                        <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp">
+                        <span id="qrPick">เลือกรูป</span>
+                      </label>
+                      <button type="button" class="text-button qr-remove" id="qrRemove" hidden>ลบรูป</button>
+                    </div>
+                  </div>
+                  <span class="field-help">ในแอป LINE เปิดหน้า "เพิ่มเพื่อน" → "คิวอาร์โค้ด" แล้วบันทึกรูป ครอปให้เหลือแค่ QR ก่อนอัปโหลด (PNG / JPG / WebP ไม่เกิน 5 MB)</span>
+                  <span class="field-error" id="qrError"></span>
                 </div>
               </div>
-              <span class="field-help">ในแอป LINE เปิดหน้า "เพิ่มเพื่อน" → "คิวอาร์โค้ด" แล้วบันทึกรูป ครอปให้เหลือแค่ QR ก่อนอัปโหลด (PNG / JPG / WebP ไม่เกิน 5 MB)</span>
-              <span class="field-error" id="qrError"></span>
-            </div>
-          </section>
+            </section>
+          </div>
 
-          <!-- ตะกร้าและสต็อก -->
-          <section class="settings-card" aria-labelledby="secCart">
-            <h2 class="settings-title" id="secCart">ตะกร้าและสต็อก</h2>
+          <!-- แท็บ 3: แจ้งเตือนทาง Telegram (มีผลทันที ไม่เกี่ยวกับปุ่มบันทึก) -->
+          <div class="settings-panel" role="tabpanel" id="panel-telegram" aria-labelledby="tab-telegram" hidden>
+            <section class="settings-card" aria-labelledby="secTelegram">
+              <h2 class="settings-title" id="secTelegram">แจ้งเตือนทาง Telegram <span class="instant-badge">มีผลทันที</span></h2>
+              <p class="field-help">ทุกครั้งที่น้ำออกจากตู้ คนในรายชื่อนี้จะรู้ทันทีว่าน้ำอะไรออกไปกี่ขวด และเหลือเท่าไหร่ ส่วนนี้ไม่ต้องกดบันทึก</p>
 
-            <label class="field">
-              <span class="field-label">ขวดสูงสุดต่อครั้ง</span>
-              <span class="input-unit">
-                <input type="number" name="max_items" min="1" max="20" step="1" inputmode="numeric">
-                <span>ขวด</span>
-              </span>
-              <span class="field-help">ลูกค้าเลือกได้รวมไม่เกินจำนวนนี้ต่อคำสั่งซื้อ (1–20 ขวด)</span>
-              <span class="field-error" data-for="max_items"></span>
-            </label>
+              <p class="public-warn" id="botOff" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+                บอทยังไม่พร้อม เชื่อมคนใหม่ไม่ได้และแจ้งเตือนอาจส่งไม่ถึง ตรวจว่า server ตั้ง CHILLSIP_TELEGRAM_TOKEN แล้ว ต่ออินเทอร์เน็ตอยู่ และไม่มีเครื่องอื่นเปิดบอทตัวเดียวกัน
+              </p>
 
-            <label class="field">
-              <span class="field-label">เกณฑ์ "ใกล้หมด"</span>
-              <span class="input-unit">
-                <input type="number" name="low_stock_threshold" min="1" max="20" step="1" inputmode="numeric">
-                <span>ขวด</span>
-              </span>
-              <span class="field-help">น้ำที่เหลือไม่เกินจำนวนนี้ขึ้นป้าย "ใกล้หมด" ในหน้าจัดการน้ำ (1–20 ขวด)</span>
-              <span class="field-error" data-for="low_stock_threshold"></span>
-            </label>
-          </section>
+              <ul class="owner-list" id="ownerList" aria-label="คนที่ได้รับแจ้งเตือน" hidden></ul>
+              <p class="owner-empty" id="ownerEmpty" hidden>ยังไม่มีใครรับแจ้งเตือน</p>
 
-          <!-- แจ้งเตือนทาง Telegram (มีผลทันที ไม่เกี่ยวกับปุ่มบันทึก) -->
-          <section class="settings-card" aria-labelledby="secTelegram">
-            <h2 class="settings-title" id="secTelegram">แจ้งเตือนทาง Telegram</h2>
-            <p class="field-help">ทุกครั้งที่น้ำออกจากตู้ คนในรายชื่อนี้จะรู้ทันทีว่าน้ำอะไรออกไปกี่ขวด และเหลือเท่าไหร่ ส่วนนี้มีผลทันที ไม่ต้องกดบันทึก</p>
-
-            <p class="public-warn" id="botOff" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
-              บอทยังไม่พร้อม เชื่อมคนใหม่ไม่ได้และแจ้งเตือนอาจส่งไม่ถึง ตรวจว่า server ตั้ง CHILLSIP_TELEGRAM_TOKEN แล้ว ต่ออินเทอร์เน็ตอยู่ และไม่มีเครื่องอื่นเปิดบอทตัวเดียวกัน
-            </p>
-
-            <ul class="owner-list" id="ownerList" aria-label="คนที่ได้รับแจ้งเตือน" hidden></ul>
-            <p class="owner-empty" id="ownerEmpty" hidden>ยังไม่มีใครรับแจ้งเตือน</p>
-
-            <div class="owner-link" id="ownerLink" hidden>
-              <img class="owner-qr" id="ownerQr" alt="QR สำหรับเชื่อม Telegram กับร้าน">
-              <div class="owner-steps">
-                <ol>
-                  <li>สแกนด้วยมือถือของคนที่จะรับแจ้งเตือน</li>
-                  <li>กด <strong>Start</strong> ใน Telegram</li>
-                </ol>
-                <a id="ownerOpen" target="_blank" rel="noopener">เปิด Telegram ในเครื่องนี้แทน</a>
-                <span class="field-help">QR ใช้ได้ 10 นาที ใครสแกนก็เห็นยอดขายของร้าน อย่าส่งรูปนี้ต่อ</span>
+              <div class="owner-link" id="ownerLink" hidden>
+                <img class="owner-qr" id="ownerQr" alt="QR สำหรับเชื่อม Telegram กับร้าน">
+                <div class="owner-steps">
+                  <ol>
+                    <li>สแกนด้วยมือถือของคนที่จะรับแจ้งเตือน</li>
+                    <li>กด <strong>Start</strong> ใน Telegram</li>
+                  </ol>
+                  <a id="ownerOpen" target="_blank" rel="noopener">เปิด Telegram ในเครื่องนี้แทน</a>
+                  <span class="field-help">QR ใช้ได้ 10 นาที ใครสแกนก็เห็นยอดขายของร้าน อย่าส่งรูปนี้ต่อ</span>
+                </div>
               </div>
-            </div>
 
-            <button type="button" class="outline-pill owner-add" id="ownerAdd" hidden>เชื่อม Telegram</button>
-          </section>
+              <button type="button" class="outline-pill owner-add" id="ownerAdd" hidden>เชื่อม Telegram</button>
+            </section>
+          </div>
+        </div>
+
+        <!-- แก้แล้วยังไม่บันทึก: แถบด้านล่าง (แบบเดียวกับ "ยืนยันจำนวน" ในหน้าจัดการน้ำ) -->
+        <div class="stock-bar save-bar" id="saveBar" role="region" aria-label="การแก้ไขที่ยังไม่บันทึก" hidden>
+          <span class="stock-bar-text" id="saveBarText"></span>
+          <button type="button" class="text-button" id="discardChanges">ยกเลิกการแก้ไข</button>
+          <button type="submit" class="cta-button stock-confirm" id="saveSettings">บันทึก</button>
         </div>
       </form>
     </main>
